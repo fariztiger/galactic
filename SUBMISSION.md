@@ -18,7 +18,7 @@ Wallets and accounts (recovery keys, post-quantum signatures)
 
 **Links**
 - GitHub: https://github.com/fariztiger/galactic
-- Live demo: _https://lifeline-pq.vercel.app_ (update to the deployed URL)
+- Live demo: https://lifeline-pq.vercel.app
 - X post: _paste the post link here — the entry is invalid without it_
 
 **One-liner**

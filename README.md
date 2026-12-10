@@ -8,6 +8,8 @@ account with it *after* Ed25519 is withdrawn.
 > Built for the Solana post-quantum hackathon. Every signature on this page is really produced and
 > really verified in your browser. Nothing is mocked.
 
+**Live demo: https://lifeline-pq.vercel.app** · no wallet, no RPC, no install — open it and arm a slot.
+
 ---
 
 ## The problem, in one paragraph
