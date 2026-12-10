@@ -161,6 +161,12 @@ describe('account layout', () => {
     );
   });
 
+  it('pins the layout constants the specification quotes', () => {
+    assert.equal(ACCOUNT_HEADER_LEN, 36);
+    assert.equal(slotSize(897), 76 + 897);
+    assert.equal(accountSize([897]), 36 + 973);
+  });
+
   it('charges rent per byte for two years', () => {
     assert.equal(rentExemptLamports(100), (100 + 128) * RENT_LAMPORTS_PER_BYTE_2Y);
   });

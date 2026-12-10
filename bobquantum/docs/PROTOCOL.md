@@ -145,7 +145,7 @@ u8[32] authority
         i64   last_used_at
 ```
 
-Header is 36 bytes; each slot is `116 + |pk|` bytes. `decodeAccount` verifies every stored commitment against its key and throws if they disagree, so an account cannot be decoded into a state a program would never have written.
+Header is 36 bytes; each slot is `76 + |pk|` bytes (1 + 1 + 2 + |pk| + 32 + 16 + 8 + 8 + 8). `decodeAccount` verifies every stored commitment against its key and throws if they disagree, so an account cannot be decoded into a state a program would never have written.
 
 `rentExemptLamports(dataSize) = (dataSize + 128) × 6960`, the two-year rent-exemption constant.
 
