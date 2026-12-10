@@ -41,7 +41,7 @@ practise a recovery, and no executable specification of the rules such a program
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 51 tests, including a DOM-level click-through of the whole demo
+npm test         # 52 tests, including a DOM-level click-through of the whole demo
 ```
 
 Everything is client-side. No RPC, no server, no keys leaving the tab.

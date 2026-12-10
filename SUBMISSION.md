@@ -80,7 +80,7 @@ pretending otherwise, and models its registration as pre-committed.
 **What was built during the hackathon**
 
 All of it. The protocol encoding, the verifier and its rule set, the coverage model, the drill, the
-readiness report, the byte-budget analysis and the 51-test suite were written for this submission.
+readiness report, the byte-budget analysis and the 52-test suite were written for this submission.
 Dependencies are the cryptographic primitives (`@noble/post-quantum`, `@noble/curves`), BIP-39 and
 Solana's standard SLIP-0010 derivation path — all open source and credited in the README.
 
