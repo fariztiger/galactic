@@ -94,10 +94,24 @@ export function SlotCard({
             )}
           </div>
           {used && (
-            <div className="tiny dim">
-              This key already rescued the account. It cannot be used again — re-arm under the new
-              authority.
-            </div>
+            <>
+              <div className="tiny dim">
+                This key already rescued the account and cannot be used again. Arming a new key for
+                this scheme closes the gap it left behind.
+              </div>
+              <button
+                className="btn wide primary"
+                onClick={onArm}
+                disabled={busy || stricken}
+              >
+                {busy ? <span className="spinner" /> : null}
+                {stricken
+                  ? 'Scheme withdrawn — cannot register'
+                  : busy
+                    ? 'Generating key, signing…'
+                    : `Re-arm ${spec.shortName}`}
+              </button>
+            </>
           )}
         </>
       ) : (

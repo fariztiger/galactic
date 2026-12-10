@@ -167,7 +167,7 @@ export function DrillScreen({ onVault }: { onVault: () => void }) {
                   Before the break: a key is already on chain
                   {coverage.activeSlots > 0 ? (
                     <Badge tone="healthy" dot>
-                      {coverage.activeSlots} live slot{coverage.activeSlots === 1 ? '' : 's'}
+                      {`${coverage.activeSlots} live ${coverage.activeSlots === 1 ? 'slot' : 'slots'}`}
                     </Badge>
                   ) : (
                     <Badge tone="broken" dot>

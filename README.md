@@ -144,7 +144,7 @@ app is a client of them. A wallet could import the same two files.
 
 ```
 Test Files  3 passed (3)
-     Tests  51 passed (51)
+     Tests  52 passed (52)
 ```
 
 * **`protocol.test.ts`** — base58 round-trips with leading zeros; key and signature sizes against the
@@ -156,7 +156,8 @@ Test Files  3 passed (3)
   replay, capacity, consumed slot, replayed nonce, self-rotation, signature/destination mismatch.
 * **`ui.test.tsx`** — renders the real app in jsdom, clicks **Arm Falcon-512**, waits for actual
   Falcon signing to finish, asserts every rule passes, opens the wire tab and the readiness screen,
-  then runs the full drill: withdraw Ed25519 → rejected transfer → successful emergency recovery.
+  then runs the full drill: withdraw Ed25519 → rejected transfer → successful emergency recovery → re-arm the
+  consumed scheme under the new authority.
 
 ## Alignment with the published plan
 

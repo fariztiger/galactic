@@ -158,7 +158,7 @@ Suggested tags: `#Solana #PostQuantum #SolanaHackathon`
 
 ## Judge's checklist
 
-- [ ] `npm test` — 51 tests, including a DOM click-through of the whole drill
+- [ ] `npm test` — 52 tests, including a DOM click-through of the whole drill
 - [ ] Open **Readiness** → the byte table and the SLH-DSA caveat
 - [ ] Open **Spec** → the rule table with the attack each rule stops, and the threat model
 - [ ] Check `src/lib/registry.ts` — every rule is code, not copy

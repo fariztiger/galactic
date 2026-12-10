@@ -84,6 +84,36 @@ describe('curve-break drill', () => {
   }, 60_000);
 });
 
+describe('after a recovery', () => {
+  it('lets the consumed scheme be re-armed under the new authority', async () => {
+    render(<App />);
+    await armFalcon();
+    await waitFor(() => expect(screen.getByText(/Registration receipt/i)).toBeTruthy(), {
+      timeout: 20_000,
+    });
+
+    // Run the drill.
+    fireEvent.click(screen.getByRole('button', { name: /Curve-break drill/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Withdraw Ed25519/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Run recovery/i }));
+    await waitFor(() => expect(screen.getByText(/Authority recovered\./i)).toBeTruthy(), {
+      timeout: 20_000,
+    });
+
+    // The slot is spent, so the scheme must be re-armable.
+    fireEvent.click(screen.getByRole('button', { name: /Re-arm under new authority/i }));
+    const rearm = await screen.findByRole('button', { name: /Re-arm Falcon/i });
+    fireEvent.click(rearm);
+
+    await waitFor(() => expect(screen.getByText(/Registration receipt/i)).toBeTruthy(), {
+      timeout: 20_000,
+    });
+    // The new slot is live: the drill's act 1 should see 1 active slot again.
+    fireEvent.click(screen.getByRole('button', { name: /Curve-break drill/i }));
+    await waitFor(() => expect(document.body.textContent).toContain('1 live slot'));
+  }, 60_000);
+});
+
 describe('readiness', () => {
   it('shows SLH-DSA cannot fit in one transaction', async () => {
     render(<App />);
