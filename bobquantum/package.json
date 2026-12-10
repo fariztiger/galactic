@@ -1,0 +1,104 @@
+{
+  "name": "bobquantum",
+  "version": "0.2.0-alpha.1",
+  "description": "Standards-aligned post-quantum toolkit for Solana builders: Falcon-512, ML-DSA and SLH-DSA providers, recovery-key wire format, an executable rule verifier, transaction-v1 size budgets and a readiness scanner.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./schemes": {
+      "types": "./dist/schemes/index.d.ts",
+      "import": "./dist/schemes/index.js",
+      "default": "./dist/schemes/index.js"
+    },
+    "./solana": {
+      "types": "./dist/solana/index.d.ts",
+      "import": "./dist/solana/index.js",
+      "default": "./dist/solana/index.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "import": "./dist/messages.js",
+      "default": "./dist/messages.js"
+    },
+    "./verifier": {
+      "types": "./dist/verifier/index.d.ts",
+      "import": "./dist/verifier/index.js",
+      "default": "./dist/verifier/index.js"
+    },
+    "./readiness": {
+      "types": "./dist/readiness.d.ts",
+      "import": "./dist/readiness.js",
+      "default": "./dist/readiness.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "bobquantum": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "docs",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "SUPPORT.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:only": "node --test test/*.test.mjs",
+    "examples": "npm run build && node examples/arm-a-slot.mjs && node examples/dual-signature.mjs && node examples/readiness-scan.mjs",
+    "prepublishOnly": "npm test",
+    "pack:check": "npm pack --dry-run"
+  },
+  "keywords": [
+    "solana",
+    "post-quantum",
+    "pqc",
+    "falcon",
+    "fn-dsa",
+    "ml-dsa",
+    "dilithium",
+    "slh-dsa",
+    "sphincs",
+    "fips-204",
+    "fips-205",
+    "recovery-key",
+    "sdk"
+  ],
+  "author": "BobQuantum contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fariztiger/galactic.git",
+    "directory": "bobquantum"
+  },
+  "homepage": "https://github.com/fariztiger/galactic/tree/main/bobquantum#readme",
+  "bugs": {
+    "url": "https://github.com/fariztiger/galactic/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/post-quantum": "0.8.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}
