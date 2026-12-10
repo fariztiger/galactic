@@ -20,6 +20,7 @@ Wallets and accounts (recovery keys, post-quantum signatures)
 - GitHub: https://github.com/fariztiger/galactic
 - Live demo: https://lifeline-pq.vercel.app
 - X post: _paste the post link here — the entry is invalid without it_
+- Builder toolkit (same repo): https://github.com/fariztiger/galactic/tree/arena/b059744b-galactic/bobquantum
 
 **One-liner**
 Lifeline is the user-facing half of Solana's recovery-key plan: register a Falcon-512, ML-DSA-44 or

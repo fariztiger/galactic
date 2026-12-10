@@ -177,6 +177,32 @@ model, the rehearsal UI, the drill, the byte-budget analysis, and the tests. Thi
 an existing product. Borrowed dependencies are the cryptographic primitives (`@noble/*`, MIT),
 `@scure/bip39`, and `ed25519-hd-key` for Solana's standard derivation path.
 
+## The toolkit: `bobquantum`
+
+The client half of recovery keys is also packaged for other builders, inside this repository at
+[`bobquantum/`](./bobquantum): seven post-quantum parameter sets behind one interface, the recovery
+wire format, the rule set as executable checks, transaction-size budgets, a readiness scanner, and an
+in-memory program for testing wallets before the native one exists. Same code the app runs, with the
+app removed.
+
+```bash
+cd bobquantum && npm install && npm test
+npx bobquantum drill falcon-512
+```
+
+It also answers the question the app can only hint at — *what actually fits on chain?* Measured, not
+remembered:
+
+| Scheme | register tx | recover tx | verdict |
+|---|---|---|---|
+| falcon-512 | 1,805 | **939** | recover fits a legacy transaction |
+| ml-dsa-44 | 3,974 | 2,693 | both need transaction v1, 122 B spare |
+| ml-dsa-65 | 5,503 | 3,582 | registration does **not** fit |
+| slh-dsa-sha2-128s | 8,130 | 8,129 | neither fits — hash-based backup needs chunking |
+
+Two lattice schemes are not diversification, and a hash-based slot does not currently fit in a
+transaction. Both facts are in the scanner's output rather than its footnotes.
+
 ## Honest limitations
 
 * **Not audited.** The primitives are standard; the composition is not. Do not secure real funds with
