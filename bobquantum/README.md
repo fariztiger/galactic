@@ -249,7 +249,7 @@ Scheme codes and account layout are shared with the Lifeline reference app (sche
 
 ```bash
 npm install
-npm test          # build + 139 tests
+npm test          # build + 140 tests
 npm run examples  # three runnable scripts
 npm run pack:check
 ```

@@ -21,7 +21,7 @@ The alpha that turns a signature wrapper into a toolkit. Backwards compatible at
 - Readiness scanning: coverage scoring 0–3 by hardness family, fleet reports, deduplicated remediation plans, and a stress test that withdraws each scheme in turn.
 - `RecoverySimulator`: an in-memory program enforcing the same rules, for testing wallets before the native program exists.
 - CLI: `schemes`, `size`, `keygen`, `drill`, `scan`, `stress`.
-- 139 tests, including the numeric-`amount` regression, account commitment tampering, and three attacks that must fail.
+- 140 tests, including the numeric-`amount` regression, account commitment tampering, and three attacks that must fail.
 
 ### Changed
 
