@@ -6,8 +6,8 @@ Seven PQ signature parameter sets behind one interface, the wire format for a re
 
 ```bash
 # not on npm yet — install from the repository
-git clone https://github.com/fariztiger/galactic
-cd galactic/bobquantum && npm install && npm run build
+git clone https://github.com/The-Sovereign-Protocol/projeksesat
+cd projeksesat/bobquantum && npm install && npm run build
 npx bobquantum drill falcon-512
 ```
 
@@ -235,6 +235,10 @@ new RecoverySimulator(options) → register / recover / keypair / account / acco
 ```
 
 Subpath imports work too: `bobquantum/schemes`, `/solana`, `/messages`, `/verifier`, `/readiness`.
+
+## Where this lives
+
+The canonical home is [`The-Sovereign-Protocol/projeksesat`](https://github.com/The-Sovereign-Protocol/projeksesat/tree/main/bobquantum), under `bobquantum/`. It is also mirrored inside `fariztiger/galactic` from the hackathon build, but issues, pull requests and releases belong in the Sovereign Protocol repository.
 
 ## Compatibility
 

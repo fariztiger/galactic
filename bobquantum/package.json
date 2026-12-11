@@ -90,12 +90,12 @@
   "author": "BobQuantum contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fariztiger/galactic.git",
+    "url": "git+https://github.com/The-Sovereign-Protocol/projeksesat.git",
     "directory": "bobquantum"
   },
-  "homepage": "https://github.com/fariztiger/galactic/tree/main/bobquantum#readme",
+  "homepage": "https://github.com/The-Sovereign-Protocol/projeksesat/tree/main/bobquantum#readme",
   "bugs": {
-    "url": "https://github.com/fariztiger/galactic/issues"
+    "url": "https://github.com/The-Sovereign-Protocol/projeksesat/issues"
   },
   "publishConfig": {
     "access": "public"
