@@ -47,7 +47,10 @@ async fn attestation_is_recorded_once_and_consumed_once() {
     // None = load the SBF binary cargo-test-sbf just built, so the program runs
     // in the VM and the compute-unit figures are real.
     program_test.add_program("qubit_programs", program_id, None);
-    let (banks_client, payer, recent_blockhash) = program_test.start().await;
+    let (mut banks_client, payer, recent_blockhash) = program_test.start().await;
+    // Programs deployed at genesis are only visible from the next slot on; make
+    // sure we are past whatever slot the bank started in.
+    banks_client.warp_to_slot(100).await.unwrap();
 
     let diag = |a: Option<solana_sdk::account::Account>| match a {
         Some(a) => format!("executable={} owner={} len={}", a.executable, a.owner, a.data.len()),
