@@ -46,9 +46,17 @@ jobs:
 
       - name: Install Agave (SBF compiler + validator)
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)" \
-            || sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
-          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          # Download the installer first: `sh -c "$(curl ...)"` silently does
+          # nothing when the release does not exist, and the next step then fails
+          # with "command not found" instead of "no such release".
+          curl -sSfL https://release.anza.xyz/v4.5.0/install -o /tmp/agave-install.sh \
+            || curl -sSfL https://release.anza.xyz/stable/install -o /tmp/agave-install.sh
+          sh /tmp/agave-install.sh
+          BIN="$HOME/.local/share/solana/install/active_release/bin"
+          echo "$BIN" >> "$GITHUB_PATH"
+          "$BIN/solana" --version
+          "$BIN/cargo-build-sbf" --version
 
       - name: Cache cargo and SBF platform tools
         uses: actions/cache@v4
@@ -63,6 +71,8 @@ jobs:
       - name: Build on SBF (sBPF v3)
         working-directory: ${{ env.WORKDIR }}
         run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
           solana --version
           cargo-build-sbf --arch v3 2>&1 | tee sbf-build.log
           ls -l target/deploy/
@@ -72,6 +82,7 @@ jobs:
         working-directory: ${{ env.WORKDIR }}
         run: |
           set -euo pipefail
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
           solana-keygen new --no-bip39-passphrase --silent \
             --outfile /tmp/program-keypair.json --force
           PROGRAM_ID=$(solana-keygen pubkey /tmp/program-keypair.json)
