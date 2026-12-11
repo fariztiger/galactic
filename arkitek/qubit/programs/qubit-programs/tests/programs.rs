@@ -50,14 +50,11 @@ async fn attestation_is_recorded_once_and_consumed_once() {
     program_test.add_program("qubit_programs", program_id, None);
     let (banks_client, payer, recent_blockhash) = program_test.start().await;
 
-    // Diagnostic: is the program account actually in the bank?
-    match banks_client.get_account(program_id).await.unwrap() {
-        Some(a) => println!(
-            "DIAG program account: executable={} owner={} len={}",
-            a.executable, a.owner, a.data.len()
-        ),
-        None => println!("DIAG program account: MISSING for {}", program_id),
-    }
+    let diag = |a: Option<solana_sdk::account::Account>| match a {
+        Some(a) => format!("executable={} owner={} len={}", a.executable, a.owner, a.data.len()),
+        None => "MISSING".to_string(),
+    };
+    let program_account = banks_client.get_account(program_id).await.unwrap();
 
     let authority = Keypair::new();
     let (record, _bump) = record_address(&authority.pubkey(), &program_id);
@@ -70,7 +67,16 @@ async fn attestation_is_recorded_once_and_consumed_once() {
         &[&payer, &authority],
         recent_blockhash,
     );
-    banks_client.process_transaction(tx).await.expect("first attestation should land");
+    if let Err(e) = banks_client.process_transaction(tx).await {
+        let after = banks_client.get_account(program_id).await.unwrap();
+        panic!(
+            "first attestation should land: {e:?}; program {} account before: {} after: {}; deploy dir: {:?}",
+            program_id,
+            diag(program_account),
+            diag(after),
+            std::env::var("BPF_OUT_DIR").or_else(|_| std::env::var("SBF_OUT_DIR")),
+        );
+    }
 
     let account = banks_client.get_account(record).await.unwrap().expect("record exists");
     assert_eq!(account.data.len(), RECORD_LEN);

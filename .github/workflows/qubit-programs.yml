@@ -56,6 +56,12 @@ jobs:
       - name: Cargo version pin
         run: cargo --version && solana --version && cargo-build-sbf --version || true
 
+      - name: Diagnostics: toolchain versions
+        run: |
+          solana --version || true
+          cargo-build-sbf --version || true
+          rustc --version || true
+
       - name: Test on SBF
         run: |
           set -o pipefail
