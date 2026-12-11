@@ -255,7 +255,10 @@ npm install
 npm test          # build + 141 tests
 npm run examples  # three runnable scripts
 npm run pack:check
+npm run publish:dry   # what would ship, on which dist-tag
 ```
+
+Releasing is written down step by step in [docs/PUBLISHING.md](./docs/PUBLISHING.md), including how to avoid the two mistakes that matter: a prerelease landing on `latest`, and a token on a laptop. CI can publish with a provenance attestation via `.github/workflows/bobquantum-publish.yml`.
 
 Tests cover byte-exact wire vectors, size budgets, domain separation across all seven schemes, seeded keygen determinism, every registration and recovery rule failing on purpose, account commitment tampering, the numeric-`amount` regression, the simulator, the scanner, and the CLI.
 
