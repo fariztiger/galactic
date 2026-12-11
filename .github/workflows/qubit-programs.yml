@@ -1,0 +1,111 @@
+name: QuBit programs
+
+# The on-chain half needs a toolchain this workspace does not have: the Solana
+# SBF compiler and a VM to run the tests in. GitHub's runners have both, so the
+# program is built and measured here rather than claimed to work.
+
+on:
+  push:
+    paths:
+      - "arkitek/qubit/programs/**"
+      - ".github/workflows/qubit-programs.yml"
+  pull_request:
+    paths:
+      - "arkitek/qubit/programs/**"
+      - ".github/workflows/qubit-programs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qubit-programs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sbf:
+    name: Build and test on SBF
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: arkitek/qubit/programs/qubit-programs
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Agave (SBF compiler + test runtime)
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/share/solana/install/active_release/bin/solana" --version || true
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/solana
+            target
+          key: sbf-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml', 'arkitek/qubit/programs/qubit-programs/Cargo.lock') }}
+
+      - name: Cargo version pin
+        run: cargo --version && solana --version && cargo-build-sbf --version || true
+
+      - name: Test on SBF
+        run: |
+          set -o pipefail
+          cargo test-sbf -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
+
+      - name: Extract measurements
+        if: always()
+        run: |
+          {
+            echo "## QuBit program measurements"
+            echo
+            echo '```'
+            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" sbf-test.log || echo "no measurements captured"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish measurements to a results branch
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/results
+          {
+            echo "# SBF measurements"
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Commit: $GITHUB_SHA"
+            echo
+            echo '```'
+            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result|error\[|panicked" sbf-test.log || echo "no measurements captured"
+            echo '```'
+          } > /tmp/results/RESULTS.md
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git checkout --orphan ci/qubit-programs 2>/dev/null || git checkout ci/qubit-programs
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          mkdir -p ci
+          cp /tmp/results/RESULTS.md ci/RESULTS.md
+          git add ci/RESULTS.md
+          git commit -m "SBF measurements for $GITHUB_SHA" || true
+          git push --force origin ci/qubit-programs
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qubit-programs
+          path: |
+            arkitek/qubit/programs/qubit-programs/target/deploy/*.so
+            arkitek/qubit/programs/qubit-programs/sbf-test.log
+          if-no-files-found: warn
