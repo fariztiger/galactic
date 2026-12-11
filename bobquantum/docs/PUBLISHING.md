@@ -10,7 +10,7 @@ Exact commands, in order, for the first publish and for every release after it. 
 
 - Node **22+**, npm **10+** (`node -v && npm -v`)
 - An npm account with **2FA enabled** — required to publish a public package
-- Push access to `fariztiger/galactic` (the `repository` field points there)
+- Push access to `The-Sovereign-Protocol/projeksesat` (the `repository` field points there)
 
 ## 1. Confirm the name is still free
 
@@ -103,10 +103,12 @@ Expected: `7 schemes`, a `897`-byte Falcon public key, a footprint table, and `a
 ## 7. Tag the release in git
 
 ```bash
-cd ..                      # repository root
+cd ..                      # repository root of The-Sovereign-Protocol/projeksesat
 git tag -a bobquantum-v0.2.0-alpha.1 -m "bobquantum 0.2.0-alpha.1"
 git push origin bobquantum-v0.2.0-alpha.1
 ```
+
+The workflow file must sit at the hosting repository's root — `.github/workflows/bobquantum-publish.yml` — because GitHub only runs workflows from there. It already targets `working-directory: bobquantum`.
 
 The tag is what the CI workflow (`.github/workflows/bobquantum-publish.yml`) listens for, and what the provenance attestation points at.
 
@@ -158,7 +160,7 @@ One-time setup:
 2. In GitHub → **Settings → Secrets and variables → Actions** → new secret `NPM_TOKEN`.
 3. GitHub → **Actions → Publish bobquantum → Run workflow** → choose `alpha`.
 
-After the first publish you can drop the token entirely with **Trusted Publishing**: npmjs.com → package → *Settings → Trusted publisher* → GitHub Actions, repository `fariztiger/galactic`, workflow `bobquantum-publish.yml`. Then delete `NPM_TOKEN` and the workflow publishes on OIDC alone (it upgrades the npm CLI for this — Node 22 ships npm 10, which predates trusted publishing).
+After the first publish you can drop the token entirely with **Trusted Publishing**: npmjs.com → package → *Settings → Trusted publisher* → GitHub Actions, repository `The-Sovereign-Protocol/projeksesat`, workflow `bobquantum-publish.yml`. Then delete `NPM_TOKEN` and the workflow publishes on OIDC alone (it upgrades the npm CLI for this — Node 22 ships npm 10, which predates trusted publishing).
 
 The workflow refuses to:
 
