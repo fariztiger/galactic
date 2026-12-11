@@ -30,6 +30,11 @@
       "import": "./dist/messages.js",
       "default": "./dist/messages.js"
     },
+    "./intent": {
+      "types": "./dist/intent.d.ts",
+      "import": "./dist/intent.js",
+      "default": "./dist/intent.js"
+    },
     "./verifier": {
       "types": "./dist/verifier/index.d.ts",
       "import": "./dist/verifier/index.js",
@@ -63,7 +68,9 @@
     "test:only": "node --test test/*.test.mjs",
     "examples": "npm run build && node examples/arm-a-slot.mjs && node examples/dual-signature.mjs && node examples/readiness-scan.mjs",
     "prepublishOnly": "npm test",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "npm pack --dry-run",
+    "publish:alpha": "npm publish --tag alpha --access public",
+    "publish:dry": "npm publish --dry-run --tag alpha --access public"
   },
   "keywords": [
     "solana",
@@ -91,8 +98,7 @@
     "url": "https://github.com/fariztiger/galactic/issues"
   },
   "publishConfig": {
-    "access": "public",
-    "tag": "alpha"
+    "access": "public"
   },
   "dependencies": {
     "@noble/curves": "^2.5.0",

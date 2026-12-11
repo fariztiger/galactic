@@ -19,6 +19,16 @@ import { DEFAULT_NETWORK, type NetworkPolicy, type VerificationReport } from './
 import { explain, scanFleet, stressTest, type WalletDescriptor } from './readiness.js';
 import { RecoverySimulator } from './simulator.js';
 
+/**
+ * `bobquantum size | head` is a normal way to use a CLI. Node raises EPIPE when
+ * the reader closes early, and an unhandled error event prints a stack trace and
+ * exits 1 — which looks like a broken tool to anyone piping output.
+ */
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0);
+  throw error;
+});
+
 const out = (line = ''): void => {
   process.stdout.write(`${line}\n`);
 };
