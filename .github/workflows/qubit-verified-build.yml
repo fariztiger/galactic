@@ -80,9 +80,18 @@ jobs:
         run: |
           set -euo pipefail
           cd "$MOUNT_PATH"
-          ARGS=(--library-name "$LIB_NAME" --arch v3)
+          # --arch only exists in newer solana-verify; do not fail the run over a
+          # flag the released binary may not know.
+          ARGS=(--library-name "$LIB_NAME")
+          if solana-verify build --help 2>&1 | grep -q -- '--arch'; then
+            ARGS+=(--arch v3)
+          else
+            echo "solana-verify has no --arch flag; letting it pick the default"
+          fi
           if [ -n "${BASE_IMAGE:-}" ]; then
-            ARGS+=(--base-image "$BASE_IMAGE")
+            if solana-verify build --help 2>&1 | grep -q -- '--base-image'; then
+              ARGS+=(--base-image "$BASE_IMAGE")
+            fi
           fi
           solana-verify build "${ARGS[@]}" 2>&1 | tee verified-build.log
           ls -l target/deploy/
