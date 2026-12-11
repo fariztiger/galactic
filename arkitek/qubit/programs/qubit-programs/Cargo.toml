@@ -2,6 +2,14 @@
 # and builds from it; without this table the crate looks like a loose package.
 [workspace]
 
+# The program builds against solana-program 3, while the test harness pulls
+# solana-program-test 4, so the resolved tree contains both 3.0.0 and 4.1.0 and
+# solana-verify refuses to guess which image to build in. This pin is the
+# documented answer. It selects the build image; it does not change the
+# dependency tree, so the harness keeps using its own version.
+[workspace.metadata.cli]
+solana = "3.0.0"
+
 [package]
 name = "qubit-programs"
 version = "0.1.0"
