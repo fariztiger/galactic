@@ -134,16 +134,23 @@ export interface SpendClaim {
  * Lives here rather than in `pq.ts` because `pq.ts` reaches for `node:crypto`;
  * this module is pure, so the browser can build the same bytes the server does.
  */
+/**
+ * The exact bytes that get hashed. Kept as a string-producing function so the
+ * page can show the preimage it signed: without it, the digest on chain is not
+ * reproducible by anyone else, which would make the attestation unverifiable.
+ */
+export function claimPreimage(claim: SpendClaim): string {
+  return [
+    claim.domain,
+    claim.cluster,
+    claim.wallet,
+    claim.recipient,
+    String(claim.lamports),
+    claim.nonce,
+    claim.issuedAt,
+  ].join("|");
+}
+
 export function claimBytes(claim: SpendClaim): Uint8Array {
-  return new TextEncoder().encode(
-    [
-      claim.domain,
-      claim.cluster,
-      claim.wallet,
-      claim.recipient,
-      String(claim.lamports),
-      claim.nonce,
-      claim.issuedAt,
-    ].join("|"),
-  );
+  return new TextEncoder().encode(claimPreimage(claim));
 }

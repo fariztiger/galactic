@@ -34,6 +34,33 @@ The page then reads the record account back and compares digests. You should see
 `the record on-chain holds this digest`, the 32-byte digest, the Falcon key hash, and two explorer links. No extension
 handy? The *Paste a keypair* tab does the same thing with a throwaway key that never leaves the tab.
 
+### A real spend, witnessed — 2026-12-10
+
+Signed in a Phantom wallet on Solana devnet, from the deployed app at
+<https://qubit-wallet-fawn.vercel.app/attest>. One transaction, two instructions: a lamport transfer, and
+`record_attestation` on the registry program.
+
+| Field | Value |
+| --- | --- |
+| Transaction | [`5zaDjrysgxFSPeSDfDmEvKLngmxjDSSkfbnVQML1EZcjmE71LpPKeCXRQ2r4Mp1nLSK3BPqPTDMUqwLHnS2DbvEt`](https://explorer.solana.com/tx/5zaDjrysgxFSPeSDfDmEvKLngmxjDSSkfbnVQML1EZcjmE71LpPKeCXRQ2r4Mp1nLSK3BPqPTDMUqwLHnS2DbvEt?cluster=devnet) |
+| Record account | [`HaxQqYRX6TPX9aPqYcTK648Td4CBs4VUvDt76CEQVKNa`](https://explorer.solana.com/address/HaxQqYRX6TPX9aPqYcTK648Td4CBs4VUvDt76CEQVKNa?cluster=devnet) |
+| Signer (Phantom) | `92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A` |
+| Claim digest | `d19d5a1b9504fdff9b2418ac5c6d46ed294c612c4b60a253a97b21c0f9b1bda0` |
+| Digest read back from the record | identical |
+| Nonce | signed `1`, on chain `1` |
+| Falcon-512 public key hash | `b929da8d0bf54300fa54626116b57711e88281983b944e44dc1eb611dac2affa` |
+| Falcon-512 signature | 655 bytes, verified in the browser tab before the transaction was built |
+| Claim preimage | 187 bytes |
+
+The record address is not taken on trust: deriving `PDA("qubit", 92qDP…1yJ9A)` under
+`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk` reproduces `HaxQqYRX…KVa` exactly, so the account the app read back is
+the one the program writes for that wallet.
+
+**The honest gap in this particular transaction.** The record stores the digest, not the claim, and the page did not
+yet display the preimage when this one was sent — so *this* digest is not independently reproducible. As of the next
+deploy the page prints the exact preimage and a `printf … | sha256sum` line that must reproduce the digest, which
+closes that gap for every transaction after it. Noted here rather than quietly fixed.
+
 **The measurement that decides the hard part.** A 512-point NTT — the core of Falcon-512 verification — costs
 **255,029 CU** on SBF with a deliberately naive `u64 % q` reduction, against a 200,000 CU per-instruction ceiling.
 Forward plus inverse in one instruction cost 510,058 CU. Run

@@ -27,7 +27,7 @@ import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@sol
 import { sha256 } from "@noble/hashes/sha2.js";
 import { falcon512 } from "@noble/post-quantum/falcon.js";
 import { base58Decode, isValidAddress } from "@/lib/bytes";
-import { DOMAINS, claimBytes, type SpendClaim } from "@/lib/footprint";
+import { DOMAINS, claimBytes, claimPreimage, type SpendClaim } from "@/lib/footprint";
 import { decodeRecord, programId, recordAddress, recordInstruction } from "@/lib/registry";
 
 const RPC = "https://api.devnet.solana.com";
@@ -546,6 +546,7 @@ export default function AttestPage() {
                     ["Falcon key hash", result.falconKeyHash],
                     ["Falcon signature", `${result.falconSignatureBytes} bytes, verified in this tab`],
                     ["claim canonical bytes", `${claimBytes(result.claim).length} bytes`],
+                    ["claim preimage", claimPreimage(result.claim)],
                   ].map(([label, value]) => (
                     <tr key={label}>
                       <td style={{ padding: "7px 12px 7px 0", color: "#858a9f", whiteSpace: "nowrap", verticalAlign: "top" }}>
@@ -566,7 +567,18 @@ export default function AttestPage() {
                 </tbody>
               </table>
 
+              <p className="muted small" style={{ marginTop: 12, lineHeight: 1.9 }}>
+                Recompute the digest yourself — the record holds only the hash, so this is the preimage that produced
+                it:
+                <br />
+                <code style={{ wordBreak: "break-all" }}>
+                  printf &apos;%s&apos; &apos;{claimPreimage(result.claim)}&apos; | sha256sum
+                </code>
+              </p>
               <div style={{ display: "flex", gap: 9, marginTop: 14, flexWrap: "wrap" }}>
+                <button className="button secondary small" onClick={() => void copy(claimPreimage(result.claim))}>
+                  copy the preimage
+                </button>
                 <a
                   className="button secondary small"
                   href={`https://explorer.solana.com/tx/${result.signature}?cluster=${CLUSTER}`}
