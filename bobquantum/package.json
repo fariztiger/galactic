@@ -53,7 +53,8 @@
   "files": [
     "dist",
     "src",
-    "docs",
+    "docs/PROTOCOL.md",
+    "docs/PUBLISHING.md",
     "examples",
     "README.md",
     "LICENSE",
@@ -90,12 +91,11 @@
   "author": "BobQuantum contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/The-Sovereign-Protocol/projeksesat.git",
-    "directory": "bobquantum"
+    "url": "git+https://github.com/The-Sovereign-Protocol/bobquantum.git"
   },
-  "homepage": "https://github.com/The-Sovereign-Protocol/projeksesat/tree/main/bobquantum#readme",
+  "homepage": "https://github.com/The-Sovereign-Protocol/bobquantum#readme",
   "bugs": {
-    "url": "https://github.com/The-Sovereign-Protocol/projeksesat/issues"
+    "url": "https://github.com/The-Sovereign-Protocol/bobquantum/issues"
   },
   "publishConfig": {
     "access": "public"
@@ -105,6 +105,7 @@
     "@noble/post-quantum": "0.8.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "typescript": "~5.9.3"
   }
 }
