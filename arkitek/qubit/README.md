@@ -1,0 +1,142 @@
+# QuBit — a Solana wallet with a post-quantum witness
+
+QuBit is a devnet wallet where **every spend is signed twice**:
+
+| Signature | Key | Where it is verified | What it buys you |
+| --- | --- | --- | --- |
+| **Ed25519** | BIP-39 phrase → `m/44'/501'/0'/0'` | Solana, on-chain | The transfer actually happens |
+| **Falcon-512** | a separate lattice key pair, sealed at rest | This server, before it will submit | A record that still means something after Ed25519 is withdrawn |
+
+The post-quantum half is not a badge. The server builds a canonical spend claim, signs it with the wallet's Falcon-512
+secret, **verifies that signature**, and only then touches the network. If the attestation fails, nothing is signed and
+nothing is sent.
+
+This is Phase 1 and Phase 2 of the roadmap started from the two uploaded archives in `arkitek/` — see
+[Relationship to the archives](#relationship-to-the-archives).
+
+---
+
+## Run it
+
+```bash
+cd arkitek/qubit
+npm install
+cp .env.example .env.local     # then put a real VAULT_KEY in it
+npm run dev                    # http://localhost:3000
+```
+
+`VAULT_KEY` is a 64-character hex string (32 raw bytes). Without it the app falls back to a development key and says so
+in the UI — that fallback is refused when `NODE_ENV=production` unless `ALLOW_DEV_VAULT_KEY=true`.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `VAULT_KEY` | — | AES-256-GCM master key for sealed secrets. Required in production. |
+| `SOLANA_CLUSTER` | `devnet` | `devnet` / `testnet` / `mainnet-beta` |
+| `SOLANA_RPC_URL` | `https://api.<cluster>.solana.com` | Point it at your own RPC to avoid public rate limits |
+| `SOLANA_COMMITMENT` | `confirmed` | or `finalized` |
+| `SOLANA_TIMEOUT_MS` | `5000` | Per-RPC-call deadline |
+| `SOLANA_CONFIRM_TIMEOUT_MS` | `20000` | How long to poll before giving up |
+| `PGLITE_DIR` | `.pglite` | Embedded Postgres data directory |
+
+First load creates a guest workspace automatically, so there is nothing to sign up for before the demo works.
+
+### Try it
+
+1. **Create wallet** — you get a real base58 Solana address (the phrase shown once is the same one Phantom would derive
+   for that path) plus a fresh Falcon-512 key pair.
+2. **Faucet** — asks devnet for 1 SOL. `ArrowDownLeft` on the wallet card.
+3. **Send SOL** — the claim is attested, verified, then sent. The activity table shows two proofs per row: the Solana
+   signature (linked to Explorer) and the Falcon-512 attestation.
+4. **Attestation tab** — sign an arbitrary message with real Falcon-512 and watch the server verify it, plus a table of
+   what each scheme costs a transaction.
+
+---
+
+## What is real, and what is not
+
+Being precise about this is the whole point of the project.
+
+| Real | Detail |
+| --- | --- |
+| Address derivation | BIP-39 → SLIP-0010 Ed25519 → base58, Solana's default path, checked against `@noble/curves` |
+| Post-quantum keys | Falcon-512 and ML-DSA-44 from `@noble/post-quantum` (FIPS 204 final / FN-DSA draft) |
+| Attestations | Signed over canonical bytes, verified server-side before submission, re-verified on every page load |
+| Transactions | Built with `@solana/web3.js`, signed with the wallet's seed, submitted and confirmed (polling, no WebSockets) |
+| Balances | Read from the RPC on every load — never from a database column |
+| Secret storage | AES-256-GCM, per-value IV, auth tag, key from `VAULT_KEY` |
+| Passwords/sessions | scrypt hashes; sessions are SHA-256 token hashes with expiry |
+
+| Not real (yet) | Honest description |
+| --- | --- |
+| Custody | This is a **custodial demo**: the server holds sealed keys so the demo can sign for you. A real wallet keeps them on the device. |
+| On-chain PQ verification | Falcon-512 cannot be verified by the Solana runtime today, so the attestation is off-chain. Making it on-chain is Phase 4. |
+| Multisig / co-signers | Not in this build. The counter-based approval in the archives was removed rather than carried forward. |
+| Durability | PGlite persists to `.pglite` locally; on a serverless host that directory is ephemeral. Swap to Neon/Supabase (`drizzle-orm/node-postgres`) and the schema is unchanged. |
+| Accounts | Guest workspaces only. Real sign-up, e-mail verification, rate limits: not here yet. |
+
+---
+
+## Architecture
+
+```
+src/lib/keys.ts       BIP-39 → Ed25519 seed → address; Falcon key pair; attest/verify
+src/lib/pq.ts         @noble implementations, canonical claim bytes
+src/lib/footprint.ts  scheme metadata + transaction budget maths (client-safe, no node imports)
+src/lib/chain.ts      the only file that imports web3: status, balance, send, airdrop, explorer links
+src/lib/vault.ts      AES-256-GCM seal/open, scrypt, token hashes
+src/lib/store.ts      session, wallet provisioning, spend = attest → persist → submit
+src/db/               Drizzle over PGlite (embedded Postgres), idempotent schema bootstrap
+src/app/api/          /api/workspace (actions) and /api/attest (signature lab)
+```
+
+Two design decisions worth knowing:
+
+**Attest-then-send.** The transaction row is written *before* the network is called. A dead RPC therefore leaves an
+attested, retryable row instead of losing the spend — the UI shows it as pending with a `retry` action, and balances show
+`—` rather than a stale number.
+
+**Poll, don't subscribe.** Confirmation uses `getSignatureStatuses` with a deadline. WebSocket subscriptions do not
+survive a serverless request, and a silent reconnect loop is worse than a timeout.
+
+### Why Falcon-512 and not ML-DSA-65
+
+ML-DSA-65 is what most post-quantum wallets advertise, and its 3,309-byte signature cannot ride in a legacy Solana
+transaction (1,232 bytes) at all. Falcon-512's 666-byte signature fits with room to spare. The Attestation tab shows the
+arithmetic for all four schemes; the numbers come from the modules `bobquantum` ships.
+
+---
+
+## Tests
+
+```bash
+npm test        # 20 tests, node:test via tsx
+npm run typecheck
+```
+
+The chain tests run against a JSON-RPC stub in-process: they submit a real signed transaction, then parse the wire bytes
+back to assert the fee payer, recipient, lamport amount and signature are correct, and separately assert that an
+unreachable RPC surfaces as `RpcUnavailable` rather than a crash. This sandbox cannot reach `api.devnet.solana.com`, so
+"devnet works" is the one claim this repository does not make — verify it from your own machine.
+
+---
+
+## Relationship to the archives
+
+`arkitek/post-quantum-solana-wallet-application.zip` was a mock: signatures were `randomBytes(32).toString("hex")`, keys
+were `"pq_" + randomBytes(24)`, there was no cryptography at all.
+`arkitek/post-quantum-solana-wallet-application (1).zip` was its rewrite: real ML-DSA-65 signing, but a simulated chain —
+random addresses unrelated to the keys, balances in a `doublePrecision` column, multisig approvals that re-signed with a
+single wallet key.
+
+Both archives are untouched. This app is that second version taken the rest of the way: keys derived from phrases, a real
+Falcon-512 witness, real devnet transactions, no fabricated key material anywhere.
+
+## Roadmap
+
+- **Phase 3** — real co-signers (each with their own key pair) or Squads, replacing the deleted approval counter.
+- **Phase 4** — on-chain verification: a Falcon-512 verifier program, or a Squads-style account whose authority is the
+  attested spend. Measure the compute-unit cost before promising it.
+- **Phase 5** — non-custodial: move keys into the browser (WebCrypto + IndexedDB), keep the server as a policy engine.
+- Hardening: production Postgres, rate limiting, e-mail verification, CSRF tokens, audit log of every attestation.
+
+MIT. Built for the same track as Lifeline: wallets and accounts, post-quantum signatures.

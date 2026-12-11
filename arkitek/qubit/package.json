@@ -1,0 +1,37 @@
+{
+  "name": "qubit-wallet",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A Solana wallet where every spend carries a post-quantum witness: Ed25519 on-chain, Falcon-512 off-chain.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "@scure/bip39": "^2.5.0",
+    "@solana/web3.js": "^1.98.0",
+    "drizzle-orm": "0.45.2",
+    "ed25519-hd-key": "^2.0.0",
+    "lucide-react": "^1.89.0",
+    "next": "16.4.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/node": "22.19.15",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "postcss": "8.5.23",
+    "tailwindcss": "4.1.17",
+    "tsx": "^4.20.6",
+    "typescript": "5.9.3"
+  }
+}
