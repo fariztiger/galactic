@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, ArrowLeftRight, LayoutDashboard, ShieldCheck, Wallet } from "lucide-react";
+import { Activity, ArrowLeftRight, Fingerprint, LayoutDashboard, ShieldCheck, Wallet } from "lucide-react";
 import { Logo, SolanaIcon } from "./ui";
 import type { ChainInfo } from "@/lib/types";
 
@@ -58,6 +58,9 @@ export function Sidebar({ page, setPage, counts }: { page: Page; setPage: (p: Pa
           </button>
           <a className="sidebar-sign" href="/attest">
             <ShieldCheck size={13} /> Sign a spend with Phantom
+          </a>
+          <a className="sidebar-sign" href="/program">
+            <Fingerprint size={13} /> Program inspector
           </a>
         </div>
       </div>
