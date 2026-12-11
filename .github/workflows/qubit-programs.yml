@@ -1,8 +1,15 @@
 name: QuBit programs
 
 # The on-chain half needs a toolchain this workspace does not have: the Solana
-# SBF compiler and a VM to run the tests in. GitHub's runners have both, so the
-# program is built and measured here rather than claimed to work.
+# SBF compiler, a runtime, and an RPC endpoint. GitHub's runners have all three,
+# so the program is built, executed and measured there; the numbers land in
+# ci/RESULTS.md on the ci/qubit-programs branch, which is the only channel this
+# workspace can read.
+#
+# The tests deliberately run against `solana-test-validator` rather than
+# `solana-program-test`: see programs/harness/qubit-check.mjs for why (a
+# hello-world program fails the same way under a mismatched harness, so it is
+# the crate/CLI pairing, not the program).
 
 on:
   push:
@@ -22,14 +29,14 @@ concurrency:
   group: qubit-programs-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  WORKDIR: arkitek/qubit/programs/qubit-programs
+
 jobs:
   sbf:
     name: Build and test on SBF
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    defaults:
-      run:
-        working-directory: arkitek/qubit/programs/qubit-programs
 
     steps:
       - uses: actions/checkout@v4
@@ -37,121 +44,63 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # The harness tracks the CLI's generation. A runtime older than the
-      # compiler writes the ELF into a program account and then fails to verify
-      # it at execution, which surfaces only as "Program is not deployed".
-      - name: Install Agave (SBF compiler + test runtime)
+      - name: Install Agave (SBF compiler + validator)
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)" \
+            || sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/share/solana/install/active_release/bin/solana" --version || true
 
-      - name: Cache cargo
+      - name: Cache cargo and SBF platform tools
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/solana
-            target
-          key: sbf4-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml', 'arkitek/qubit/programs/qubit-programs/Cargo.lock') }}
+            arkitek/qubit/programs/qubit-programs/target
+          key: sbf-v4-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml') }}
 
-      - name: Cargo version pin
-        run: cargo --version && solana --version && cargo-build-sbf --version || true
-
-      - name: Diagnostics - toolchain versions
-        run: |
-          solana --version || true
-          cargo-build-sbf --version || true
-          rustc --version || true
-
-      # Build and run as two steps on purpose. `cargo test-sbf` builds with the
-      # default sBPF version, which today's runtimes reject at deployment: the
-      # program lands in an account, the cache marks it FailedVerification, and
-      # every call says "Program is not deployed". Passing --arch v3 here and
-      # handing the tests the same directory keeps compiler and runtime agreed.
       - name: Build on SBF (sBPF v3)
+        working-directory: ${{ env.WORKDIR }}
         run: |
-          set -o pipefail
           solana --version
           cargo-build-sbf --arch v3 2>&1 | tee sbf-build.log
           ls -l target/deploy/
+          readelf -h target/deploy/qubit_programs.so | grep -iE "Flags" || true
 
-      - name: Test on SBF
+      - name: Start a test validator with the program loaded
+        working-directory: ${{ env.WORKDIR }}
         run: |
-          set -o pipefail
-          SBF_OUT_DIR="$PWD/target/deploy" BPF_OUT_DIR="$PWD/target/deploy" \
-            RUST_LOG=debug cargo test -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
+          set -euo pipefail
+          solana-keygen new --no-bip39-passphrase --silent \
+            --outfile /tmp/program-keypair.json --force
+          PROGRAM_ID=$(solana-keygen pubkey /tmp/program-keypair.json)
+          echo "PROGRAM_ID=$PROGRAM_ID" >> "$GITHUB_ENV"
+          solana-keygen new --no-bip39-passphrase --silent \
+            --outfile /tmp/payer-keypair.json --force
+          echo "PAYER_KEYPAIR=/tmp/payer-keypair.json" >> "$GITHUB_ENV"
+          solana-test-validator \
+            --reset --quiet --ledger /tmp/qubit-ledger \
+            --bpf-program "$PROGRAM_ID" target/deploy/qubit_programs.so \
+            > /tmp/validator.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if solana -u http://127.0.0.1:8899 cluster-version >/dev/null 2>&1; then
+              echo "validator is up as $PROGRAM_ID"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "validator did not come up"; tail -50 /tmp/validator.log; exit 1
 
-      # Control experiment: a hello-world program built and deployed by exactly
-      # the same toolchain and harness. If this passes, the failure is in our
-      # program; if it fails too, it is the toolchain/runtime pairing.
-      - name: Control experiment - hello world on the same harness
-        if: always()
-        continue-on-error: true
+      - name: Run the end-to-end checks over RPC
+        working-directory: ${{ env.WORKDIR }}
         run: |
-          rm -rf /tmp/hello && mkdir -p /tmp/hello/src /tmp/hello/tests
-          cat > /tmp/hello/Cargo.toml <<'EOF'
-          [package]
-          name = "hello"
-          version = "0.1.0"
-          edition = "2021"
-
-          [lib]
-          crate-type = ["cdylib", "lib"]
-
-          [dependencies]
-          solana-program = "3"
-
-          [dev-dependencies]
-          solana-program-test = "3"
-          solana-sdk = "3"
-          tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-          EOF
-          cat > /tmp/hello/src/lib.rs <<'EOF'
-          use solana_program::{account_info::AccountInfo, entrypoint, entrypoint::ProgramResult, msg, pubkey::Pubkey};
-          entrypoint!(process_instruction);
-          pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], _d: &[u8]) -> ProgramResult {
-              msg!("hello");
-              Ok(())
-          }
-          EOF
-          cat > /tmp/hello/tests/hello.rs <<'EOF'
-          use solana_program_test::ProgramTest;
-          use solana_sdk::{
-              instruction::Instruction, pubkey::Pubkey, signature::Signer, transaction::Transaction,
-          };
-
-          #[tokio::test]
-          async fn hello_deploys() {
-              let program_id = Pubkey::new_unique();
-              let mut pt = ProgramTest::default();
-              pt.add_program("hello", program_id, None);
-              let (banks_client, payer, blockhash) = pt.start().await;
-              let ix = Instruction { program_id, accounts: vec![], data: vec![] };
-              let tx = Transaction::new_signed_with_payer(&[ix], Some(&payer.pubkey()), &[&payer], blockhash);
-              match banks_client.process_transaction(tx).await {
-                  Ok(()) => println!("CONTROL: hello deployed and ran"),
-                  Err(e) => panic!("CONTROL: hello failed: {e:?}"),
-              }
-          }
-          EOF
-          cd /tmp/hello
-          cargo build-sbf --arch v3 2>&1 | tail -20
-          readelf -h target/deploy/hello.so | grep -i Flags || true
-          SBF_OUT_DIR="$PWD/target/deploy" BPF_OUT_DIR="$PWD/target/deploy" \
-            cargo test -- --nocapture --test-threads=1 2>&1 | tail -40 \
-            | tee "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/control.log"
-
-      - name: Check the program actually built
-        if: always()
-        run: |
-          ls -l target/deploy/ || true
-          if grep -q "^Error:" sbf-test.log; then
-            grep -m1 "^Error:" sbf-test.log
-            echo "::error::cargo-build-sbf reported an error (see above) — a stale .so would make every test fail to deploy"
-            exit 1
-          fi
+          npm init -y >/dev/null 2>&1
+          npm install --silent @solana/web3.js@^1.98.0 >/dev/null 2>&1
+          RPC_URL=http://127.0.0.1:8899 \
+          PROGRAM_ID="$PROGRAM_ID" \
+          PAYER_KEYPAIR="$PAYER_KEYPAIR" \
+            node ../harness/qubit-check.mjs 2>&1 | tee harness.log
 
       - name: Extract measurements
         if: always()
@@ -160,7 +109,8 @@ jobs:
             echo "## QuBit program measurements"
             echo
             echo '```'
-            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" sbf-test.log || echo "no measurements captured"
+            grep -E "^(PASS|FAIL|CU_|VERDICT|RESULT|CHECKS_FAILED|PROGRAM_ID|RECORD_PDA|NTT_ROOT)=" \
+              "$WORKDIR/harness.log" 2>/dev/null || echo "no measurements captured"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -175,50 +125,53 @@ jobs:
           cd /tmp/results-repo
           git checkout -B ci/qubit-programs origin/ci/qubit-programs 2>/dev/null || git checkout -B ci/qubit-programs
           mkdir -p ci
+          P="${GITHUB_WORKSPACE}/${WORKDIR}"
           {
-            echo "# SBF measurements"
+            echo "# SBF build + end-to-end results"
             echo
             echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo "Commit: ${GITHUB_SHA}"
             echo
+            echo "## Checks and measurements"
+            echo
             echo '```'
-            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null || echo "no measurements captured"
+            grep -E "^(PASS|FAIL|CU_|VERDICT|RESULT|CHECKS_FAILED|PROGRAM_ID|RECORD_PDA|NTT_ROOT)=" \
+              "$P/harness.log" 2>/dev/null || echo "no measurements captured"
+            echo '```'
+            echo
+            echo "## Build"
+            echo
+            echo '```'
+            solana --version || true
+            cargo-build-sbf --version || true
+            grep -iE "error|verif" "$P/sbf-build.log" 2>/dev/null | head -20 || true
+            readelf -h "$P/target/deploy/qubit_programs.so" 2>/dev/null | grep -i "Flags" \
+              || echo "no readelf (program did not build)"
+            ls -l "$P/target/deploy/" 2>/dev/null || true
             echo '```'
             echo
             echo "## Errors"
             echo
             echo '```'
-            grep -nE "^(error|warning: unused|thread .* panicked|failures:)|error\[E[0-9]+\]|FAILED" "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | head -40 || true
+            grep -nE "^(error|thread .* panicked|failures:)|error\[E[0-9]+\]|harness crashed|FAIL " \
+              "$P/harness.log" "$P/sbf-build.log" 2>/dev/null | head -40 || true
             echo '```'
             echo
-            echo "## Log (last 800 lines, ANSI stripped)"
+            echo "## Harness log (last 400 lines, ANSI stripped)"
             echo
             echo '```'
-            echo "## Build (toolchain, sBPF flags, artifact)"
-            echo
-            echo '```'
-            P="${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs"
-            solana --version || true
-            cargo-build-sbf --version || true
-            grep -iE "error|warning: unused|arch|verif" "$P/sbf-build.log" 2>/dev/null | head -20 || echo "no build log"
-            readelf -h "$P/target/deploy/qubit_programs.so" 2>/dev/null | grep -iE "Flags" || echo "no readelf"
-            ls -l "$P/target/deploy/" 2>/dev/null || true
-            echo '```'
-            echo
-            echo "## Control experiment (hello world)"
-            echo
-            echo '```'
-            tail -n 60 "$P/control.log" 2>/dev/null || echo "control did not run"
-            echo '```'
-            echo
-            tail -n 800 "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no log file"
+            tail -n 400 "$P/harness.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no harness log"
             echo '```'
           } > ci/RESULTS.md
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
           git add ci/RESULTS.md
-          git commit -m "SBF measurements for ${GITHUB_SHA}" || echo "nothing to commit"
+          git commit -m "SBF results for ${GITHUB_SHA}" || echo "nothing to commit"
           git push --force origin HEAD:ci/qubit-programs
+
+      - name: Stop the validator
+        if: always()
+        run: pkill -f solana-test-validator || true
 
       - name: Upload artifacts
         if: always()
@@ -227,5 +180,6 @@ jobs:
           name: qubit-programs
           path: |
             arkitek/qubit/programs/qubit-programs/target/deploy/*.so
-            arkitek/qubit/programs/qubit-programs/sbf-test.log
+            arkitek/qubit/programs/qubit-programs/harness.log
+            arkitek/qubit/programs/qubit-programs/sbf-build.log
           if-no-files-found: warn

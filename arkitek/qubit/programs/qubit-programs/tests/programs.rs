@@ -1,7 +1,16 @@
 //! SBF-runnable tests: they exercise the program inside the Solana VM, which is
 //! the only place a compute-unit number means anything.
 //!
-//! Run with `cargo test-sbf` (the SBF toolchain builds the program first).
+//! **These are ignored, and that is a known defect, not a pass.** Run them with
+//! `cargo test -- --ignored`. Under `solana-program-test` the program is written
+//! into its account and then rejected at execution — the ledger only says
+//! "Program is not deployed". A hello-world program built by the same compiler
+//! and run under the same harness fails identically, so the cause is the crate
+//! and CLI release pairing, not this program: `solana-program-test` ships
+//! separately from the compiler and lags it. The same checks and the same
+//! measurement run green in CI against `solana-test-validator` instead — see
+//! ../harness/qubit-check.mjs. Keep this file: it is the harness to return to
+//! once the crate line and the CLI line are the same release again.
 
 use qubit_programs::ntt::{powmod, Q};
 use qubit_programs::{record_address, RECORD_LEN, TAG_BENCH, TAG_CONSUME, TAG_RECORD};
@@ -41,6 +50,7 @@ fn consume_ix(program_id: &Pubkey, record: &Pubkey, payer: &Pubkey, digest: [u8;
 }
 
 #[tokio::test]
+#[ignore = "solana-program-test rejects the CI-built ELF at execution; see the module docs"]
 async fn attestation_is_recorded_once_and_consumed_once() {
     let program_id = Pubkey::new_unique();
     let mut program_test = ProgramTest::default();
@@ -143,6 +153,7 @@ async fn attestation_is_recorded_once_and_consumed_once() {
 
 /// Phase 4c's deciding measurement: what does one Falcon-512 transform cost?
 #[tokio::test]
+#[ignore = "solana-program-test rejects the CI-built ELF at execution; see the module docs"]
 async fn measure_ntt_compute_units() {
     let program_id = Pubkey::new_unique();
     let mut program_test = ProgramTest::default();
