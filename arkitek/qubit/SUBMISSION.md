@@ -53,8 +53,23 @@ Signed in a Phantom wallet on Solana devnet, from the deployed app at
 | Claim preimage | 187 bytes |
 
 The record address is not taken on trust: deriving `PDA("qubit", 92qDP…1yJ9A)` under
-`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk` reproduces `HaxQqYRX…KVa` exactly, so the account the app read back is
-the one the program writes for that wallet.
+`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk` reproduces `HaxQqYRX6TPX9aPqYcTK648Td4CBs4VUvDt76CEQVKNa` exactly, so
+the account the app read back is the one the program writes for that wallet.
+
+**Independently confirmed on the explorer**, not just by our own read-back:
+
+| Explorer field | Value |
+| --- | --- |
+| Status | `Success`, confirmation `Finalized` (max confirmations) |
+| Slot | `532,048,508`, fee `0.000008` SOL, transaction size 379 bytes |
+| Record account size / owner | `128 bytes` / `1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`, `Executable: No` |
+| Compute, this instruction | `consumed 6097 of 199550` — **the same 6097 CU the CI run measured** on a local validator |
+| Program log | `qubit: attested nonce 1 digest [d1, 9d, 5a, 1b]` |
+| Transaction cost | `7908` lamports, `6,547` CU total for the whole transaction |
+
+The explorer labels the instruction `Unknown Instruction` because the program publishes no IDL — it is a raw
+instruction whose first byte is the tag `0`. That is a metadata gap, not a functional one, and it is stated here so
+nobody discovers it and wonders.
 
 **The honest gap in this particular transaction.** The record stores the digest, not the claim, and the page did not
 yet display the preimage when this one was sent — so *this* digest is not independently reproducible. As of the next

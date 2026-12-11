@@ -190,6 +190,12 @@ A copy of the app is deployed at <https://qubit-wallet-fawn.vercel.app> (root di
 also the first environment that can actually reach devnet end to end. It runs against an in-memory database, so it
 demonstrates the loop rather than keeping a record of it.
 
+**Cross-checked on real devnet.** The first Phantom-signed spend from the deployed app
+(`5zaDjrysgxFSPeSDfDmEvKLngmxjDSSkfbnVQML1EZcjmE71LpPKeCXRQ2r4Mp1nLSK3BPqPTDMUqwLHnS2DbvEt`, slot 532,048,508,
+finalized) consumed **6097 CU** in the `record_attestation` instruction — identical to `CU_RECORD=6097` measured by
+`solana-program-test` in CI. Two validators, one number. The record account it left behind is 128 bytes, owned by the
+program.
+
 ### How it got there (the part worth recording)
 
 Not with the IDE's Deploy button. Solana Playground compiles with `anchor-cli 1.1.2` (the Solana 3.1 generation),
