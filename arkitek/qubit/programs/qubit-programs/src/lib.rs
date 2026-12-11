@@ -23,12 +23,12 @@ use solana_program::{
     account_info::{next_account_info, AccountInfo},
     entrypoint,
     entrypoint::ProgramResult,
+    instruction::{AccountMeta, Instruction},
     msg,
     program::{invoke_signed, set_return_data},
     program_error::ProgramError,
     pubkey::Pubkey,
     rent::Rent,
-    system_instruction,
     sysvar::Sysvar,
 };
 
@@ -39,6 +39,13 @@ entrypoint!(process_instruction);
 pub const TAG_RECORD: u8 = 0;
 pub const TAG_CONSUME: u8 = 1;
 pub const TAG_BENCH: u8 = 2;
+
+/// The system program's address: thirty-two zero bytes. Written out instead of
+/// imported because solana-program 3.x moved the system program into its own
+/// crate, and hand-rolling the one instruction we need is cheaper than taking a
+/// dependency for it. `system_instruction::create_account` bincode-encodes to
+/// exactly this: u32 variant 0, then lamports, space, owner.
+pub const SYSTEM_PROGRAM_ID: Pubkey = Pubkey::new_from_array([0u8; 32]);
 
 pub const SEED_PREFIX: &[u8] = b"qubit";
 pub const MAGIC: &[u8; 8] = b"qubitv1\0";
@@ -101,6 +108,29 @@ impl Record {
     }
 }
 
+/// System `CreateAccount`: variant 0, lamports, space, owner — 52 bytes.
+fn create_account_instruction(
+    from: &Pubkey,
+    to: &Pubkey,
+    lamports: u64,
+    space: u64,
+    owner: &Pubkey,
+) -> Instruction {
+    let mut data = Vec::with_capacity(52);
+    data.extend_from_slice(&0u32.to_le_bytes());
+    data.extend_from_slice(&lamports.to_le_bytes());
+    data.extend_from_slice(&space.to_le_bytes());
+    data.extend_from_slice(owner.as_ref());
+    Instruction {
+        program_id: SYSTEM_PROGRAM_ID,
+        accounts: vec![
+            AccountMeta::new(*from, true),
+            AccountMeta::new(*to, true),
+        ],
+        data,
+    }
+}
+
 pub fn record_address(authority: &Pubkey, program_id: &Pubkey) -> (Pubkey, u8) {
     Pubkey::find_program_address(&[SEED_PREFIX, authority.as_ref()], program_id)
 }
@@ -139,7 +169,7 @@ fn record_attestation(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]
     let record_info = next_account_info(accounts_iter)?;
     let authority = next_account_info(accounts_iter)?;
     let system_program = next_account_info(accounts_iter)?;
-    if system_program.key != &solana_program::system_program::id() {
+    if system_program.key != &SYSTEM_PROGRAM_ID {
         msg!("qubit: third account must be the system program");
         return Err(ProgramError::InvalidArgument);
     }
@@ -161,7 +191,7 @@ fn record_attestation(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]
         }
         let rent = Rent::get()?;
         let lamports = rent.minimum_balance(RECORD_LEN);
-        let create = system_instruction::create_account(
+        let create = create_account_instruction(
             authority.key,
             record_info.key,
             lamports,
