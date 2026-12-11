@@ -104,14 +104,16 @@ jobs:
           echo "validator did not come up"; tail -50 /tmp/validator.log; exit 1
 
       - name: Run the end-to-end checks over RPC
-        working-directory: ${{ env.WORKDIR }}
         run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          cd arkitek/qubit/programs/harness
           npm init -y >/dev/null 2>&1
           npm install --silent @solana/web3.js@^1.98.0 >/dev/null 2>&1
           RPC_URL=http://127.0.0.1:8899 \
           PROGRAM_ID="$PROGRAM_ID" \
           PAYER_KEYPAIR="$PAYER_KEYPAIR" \
-            node ../harness/qubit-check.mjs 2>&1 | tee harness.log
+            node qubit-check.mjs 2>&1 | tee harness.log
 
       - name: Extract measurements
         if: always()
@@ -121,7 +123,7 @@ jobs:
             echo
             echo '```'
             grep -E "^(PASS|FAIL|CU_|VERDICT|RESULT|CHECKS_FAILED|PROGRAM_ID|RECORD_PDA|NTT_ROOT)=" \
-              "$WORKDIR/harness.log" 2>/dev/null || echo "no measurements captured"
+              "arkitek/qubit/programs/harness/harness.log" 2>/dev/null || echo "no measurements captured"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -137,6 +139,7 @@ jobs:
           git checkout -B ci/qubit-programs origin/ci/qubit-programs 2>/dev/null || git checkout -B ci/qubit-programs
           mkdir -p ci
           P="${GITHUB_WORKSPACE}/${WORKDIR}"
+          H="${GITHUB_WORKSPACE}/arkitek/qubit/programs/harness"
           {
             echo "# SBF build + end-to-end results"
             echo
@@ -147,7 +150,7 @@ jobs:
             echo
             echo '```'
             grep -E "^(PASS|FAIL|CU_|VERDICT|RESULT|CHECKS_FAILED|PROGRAM_ID|RECORD_PDA|NTT_ROOT)=" \
-              "$P/harness.log" 2>/dev/null || echo "no measurements captured"
+              "$H/harness.log" 2>/dev/null || echo "no measurements captured"
             echo '```'
             echo
             echo "## Build"
@@ -165,13 +168,13 @@ jobs:
             echo
             echo '```'
             grep -nE "^(error|thread .* panicked|failures:)|error\[E[0-9]+\]|harness crashed|FAIL " \
-              "$P/harness.log" "$P/sbf-build.log" 2>/dev/null | head -40 || true
+              "$H/harness.log" "$P/sbf-build.log" 2>/dev/null | head -40 || true
             echo '```'
             echo
             echo "## Harness log (last 400 lines, ANSI stripped)"
             echo
             echo '```'
-            tail -n 400 "$P/harness.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no harness log"
+            tail -n 400 "$H/harness.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no harness log"
             echo '```'
           } > ci/RESULTS.md
           git config user.name "qubit-ci"
@@ -191,6 +194,6 @@ jobs:
           name: qubit-programs
           path: |
             arkitek/qubit/programs/qubit-programs/target/deploy/*.so
-            arkitek/qubit/programs/qubit-programs/harness.log
+            arkitek/qubit/programs/harness/harness.log
             arkitek/qubit/programs/qubit-programs/sbf-build.log
           if-no-files-found: warn
