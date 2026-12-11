@@ -46,7 +46,7 @@ export const transactions = pgTable("transactions", {
   chainSlot: integer("chain_slot"),
   pqScheme: text("pq_scheme").notNull(),
   pqSignature: text("pq_signature").notNull(),
-  /** sha256 of the canonical claim, written into a memo instruction on-chain. */
+  /** sha256 of the canonical claim, written into the registry program's record account. */
   anchorDigest: text("anchor_digest"),
   claim: jsonb("claim").$type<SpendClaim>().notNull(),
   error: text("error"),

@@ -56,6 +56,9 @@ export function Sidebar({ page, setPage, counts }: { page: Page; setPage: (p: Pa
           <button onClick={() => setPage("Attestation")}>
             Open the signature lab <ArrowLeftRight size={13} />
           </button>
+          <a className="sidebar-sign" href="/attest">
+            <ShieldCheck size={13} /> Sign a spend with Phantom
+          </a>
         </div>
       </div>
     </aside>
@@ -77,6 +80,9 @@ export function Topbar({ chain, onRefresh, busy }: { chain: ChainInfo | null; on
         <span className="muted small">
           {chain ? (reachable ? `slot ${chain.slot ?? "—"} · ${chain.latencyMs ?? "—"} ms` : "RPC unreachable") : "connecting…"}
         </span>
+        <a className="button secondary small" href="/attest">
+          <ShieldCheck size={14} /> Sign with Phantom
+        </a>
         <button className="button secondary small" onClick={onRefresh} disabled={busy}>
           {busy ? "Refreshing…" : "Refresh"}
         </button>

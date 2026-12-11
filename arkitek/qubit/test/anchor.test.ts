@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DOMAINS, anchorMemo, claimBytes, claimDigest, type SpendClaim } from "../src/lib/pq";
+import { DOMAINS, claimBytes, claimDigest, pqKeyHash, type SpendClaim } from "../src/lib/pq";
 
 const claim: SpendClaim = {
   domain: DOMAINS.spend,
@@ -39,11 +39,14 @@ test("domains are separated, so a lab signature can never pass as a spend", () =
   assert.notEqual(spend, lab);
 });
 
-test("the memo is a versioned, inspectable string", () => {
-  const memo = anchorMemo(claimDigest(claim));
-  assert.match(memo, /^qubit:v1:[0-9a-f]{64}$/);
-  // 9-byte prefix + 64 hex characters: an ordinary memo, far inside any limit.
-  assert.equal(memo.length, 73); // "qubit:v1:" is 9 chars
+test("the post-quantum key fingerprint is a 32-byte hash of the key", () => {
+  // The record stores a fingerprint, not the key: a Falcon-512 public key is 897
+  // bytes and the record is 128, of which only 32 are available for this field.
+  const publicKey = Buffer.alloc(897, 7).toString("base64");
+  const hash = pqKeyHash(publicKey);
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.equal(pqKeyHash(publicKey), hash);
+  assert.notEqual(pqKeyHash(Buffer.alloc(897, 8).toString("base64")), hash);
 });
 
 test("canonical bytes are pipe-joined in a fixed order", () => {

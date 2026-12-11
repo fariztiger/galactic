@@ -166,6 +166,56 @@ The benchmark stays in the program because it is the instrument that would tell 
 
 ---
 
+## Deployed on devnet
+
+```
+program id   1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+programdata  GTSzuYvZ4qSTHS37D6pK5k4cFTvCdbApE4gYeyg3yMUK
+explorer     https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet
+binary       qubit_programs.so, 41,912 bytes, sha256 76a79b8e…08ae09f, the exact artifact CI measured
+deployed     slot 532,037,223, 2026-12-11T21:25:17Z
+authority    the Playground browser wallet that deployed it — it can upgrade or close the program
+rent         ~0.3 SOL, held by the programdata account, not by the program account
+```
+
+The explorer reports `Executable: Yes` and `Upgradeable: Yes` for that address, which is the claim this
+paragraph exists to make checkable. It also reports **`Program Not Verified`** and **`Program has no
+security.txt`**: the binary is the one CI built and the sha256 is pinned, but there is no `solana-verify`
+reproducible-build attestation on it and no contact file, so nobody should read "deployed" as "audited".
+
+The id is a real, publicly checkable account: `getAccountInfo` returns `executable: true` for it, the loader owns it,
+and any transfer the app anchors leaves an invocation of it in the transaction and a record account behind.
+
+A copy of the app is deployed at <https://qubit-wallet-fawn.vercel.app> (root directory `arkitek/qubit`), which is
+also the first environment that can actually reach devnet end to end. It runs against an in-memory database, so it
+demonstrates the loop rather than keeping a record of it.
+
+**Cross-checked on real devnet.** The first Phantom-signed spend from the deployed app
+(`5zaDjrysgxFSPeSDfDmEvKLngmxjDSSkfbnVQML1EZcjmE71LpPKeCXRQ2r4Mp1nLSK3BPqPTDMUqwLHnS2DbvEt`, slot 532,048,508,
+finalized) consumed **6097 CU** in the `record_attestation` instruction — identical to `CU_RECORD=6097` measured by
+`solana-program-test` in CI. Two validators, one number. The record account it left behind is 128 bytes, owned by the
+program.
+
+### How it got there (the part worth recording)
+
+Not with the IDE's Deploy button. Solana Playground compiles with `anchor-cli 1.1.2` (the Solana 3.1 generation),
+which emits sBPF **v0**, and devnet has rejected v0 since SIMD-0500 activated — every deploy failed with
+`Detected sbpf_version required by the executable which are not enabled`. Its terminal is a restricted REPL with no
+`curl`, `wget`, or `python3`, so the built binary cannot be fetched into it either, and the `setting` command exposes
+only editor, connection and wallet keys — there is no toolchain version to change.
+
+So the binary came from CI (Agave 4.5, `cargo-build-sbf --arch v3`, `Flags: 0x3`) and was uploaded from the browser
+instead: `programs/playground/client/deploy-devnet.ts` fetches it, checks its sha256 against the hash CI published,
+writes it into an upgradeable-loader buffer, and calls `DeployWithMaxDataLen`. That is `solana program deploy`,
+reimplemented against the loader's wire format — ~46 write transactions, all browser-side.
+
+Two things that cost real lamports while getting there, recorded so nobody repeats them: `DeployWithMaxDataLen` does
+not create the program account (it must already exist, 36 bytes, loader-owned, or the loader answers
+`invalid account data`), and a script that mints a fresh buffer per attempt strands ~0.29 SOL of rent on every
+failure. The shipped script is resumable for exactly that reason.
+
+---
+
 ## What is deliberately not here
 
 - No upgrade-authority ceremony, no audit claims. Phase 4c needs both before it should touch mainnet.

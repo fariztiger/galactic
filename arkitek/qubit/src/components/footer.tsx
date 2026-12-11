@@ -68,8 +68,11 @@ export function Footer({ cluster }: { cluster: string }) {
         ))}
       </div>
       <div className="ecosystem-baseline">
-        <span>QuBit · {cluster} · Ed25519 on-chain, Falcon-512 anchored</span>
-        <span>MIT · unaudited · demo build</span>
+        {/* Precise on purpose: the Falcon signature is verified off-chain, the digest is what the chain holds. */}
+        <span>QuBit · {cluster} · Ed25519 on-chain, Falcon-512 verified off-chain, digest anchored on-chain</span>
+        <span>
+          <a href="/attest">Attest from the browser</a> · MIT · unaudited · demo build
+        </span>
       </div>
     </footer>
   );
