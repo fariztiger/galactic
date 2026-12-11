@@ -37,9 +37,15 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install Agave (SBF compiler + test runtime)
+      # Pinned, not "stable": the tests run on solana-program-test 2.3.13, and a
+      # newer CLI emits an SBF ELF that runtime loads into an account but cannot
+      # verify — the program then fails with "Program is not deployed". Keeping
+      # the compiler on the same release as the runtime is what makes the
+      # measurement mean something.
+      - name: Install Agave 2.3.13 (SBF compiler + test runtime)
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          sh -c "$(curl -sSfL https://release.anza.xyz/v2.3.13/install)" \
+            || sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
           "$HOME/.local/share/solana/install/active_release/bin/solana" --version || true
 
@@ -51,7 +57,7 @@ jobs:
             ~/.cargo/git
             ~/.cache/solana
             target
-          key: sbf-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml', 'arkitek/qubit/programs/qubit-programs/Cargo.lock') }}
+          key: sbf-2.3.13-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml', 'arkitek/qubit/programs/qubit-programs/Cargo.lock') }}
 
       - name: Cargo version pin
         run: cargo --version && solana --version && cargo-build-sbf --version || true
@@ -65,6 +71,8 @@ jobs:
       - name: Test on SBF
         run: |
           set -o pipefail
+          solana --version
+          cargo-build-sbf --version || true
           cargo test-sbf -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
 
       - name: Check the program actually built
