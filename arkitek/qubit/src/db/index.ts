@@ -74,6 +74,7 @@ create table if not exists transactions (
   chain_slot integer,
   pq_scheme text not null,
   pq_signature text not null,
+  anchor_digest text,
   claim jsonb not null,
   error text,
   created_at timestamptz not null default now(),
@@ -81,6 +82,9 @@ create table if not exists transactions (
 );
 create index if not exists transactions_user_idx on transactions (user_id);
 create index if not exists transactions_wallet_idx on transactions (wallet_id);
+
+-- Phase 4a: the attestation anchor. Added separately so existing databases upgrade.
+alter table transactions add column if not exists anchor_digest text;
 `;
 
 /** Idempotent schema bootstrap. Awaited by every route before it touches `db`. */

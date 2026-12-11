@@ -17,6 +17,7 @@ import {
   PublicKey,
   SystemProgram,
   Transaction,
+  TransactionInstruction,
   type Commitment,
 } from "@solana/web3.js";
 import { fromBase64 } from "./bytes";
@@ -122,6 +123,14 @@ export async function balanceOf(address: string): Promise<number | null> {
   }
 }
 
+/**
+ * SPL Memo. No program of our own is required to put a commitment on-chain:
+ * a memo instruction is a real Solana instruction, permanently recorded, and
+ * visible in any explorer. This is Phase 4's first step — the attestation is
+ * anchored, not yet verified by the runtime.
+ */
+export const MEMO_PROGRAM_ID = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+
 export interface SendResult {
   signature: string;
   slot: number | null;
@@ -134,7 +143,7 @@ export interface SendResult {
  * The seed is the wallet's Ed25519 seed (32 bytes). This is the only place a
  * private key is used, and it never leaves this function.
  */
-export async function sendSol(input: { seed: Uint8Array; to: string; lamports: number }): Promise<SendResult> {
+export async function sendSol(input: { seed: Uint8Array; to: string; lamports: number; memo?: string }): Promise<SendResult> {
   const from = Keypair.fromSeed(input.seed);
   let recipient: PublicKey;
   try {
@@ -150,6 +159,11 @@ export async function sendSol(input: { seed: Uint8Array; to: string; lamports: n
     const transaction = new Transaction({ feePayer: from.publicKey, recentBlockhash: blockhash }).add(
       SystemProgram.transfer({ fromPubkey: from.publicKey, toPubkey: recipient, lamports: input.lamports }),
     );
+    if (input.memo) {
+      // The signing account must be a signer on a memo instruction for the
+      // memo to be attributable to it.
+      transaction.add(new TransactionInstruction({ keys: [{ pubkey: from.publicKey, isSigner: true, isWritable: false }], programId: MEMO_PROGRAM_ID, data: Buffer.from(input.memo, "utf8") }));
+    }
     transaction.sign(from);
     const raw = transaction.serialize();
     const signature = await conn.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
@@ -191,3 +205,66 @@ export const addressExplorerUrl = (address: string) =>
 
 export const lamportsToSol = (lamports: number) => lamports / LAMPORTS_PER_SOL;
 export const solToLamports = (sol: number) => Math.round(sol * LAMPORTS_PER_SOL);
+
+export interface AnchorOnChain {
+  found: boolean;
+  memo: string | null;
+  slot: number | null;
+  error: string | null;
+}
+
+/**
+ * Read a confirmed transaction back from the chain and pull the memo out of it.
+ *
+ * This closes the loop: the digest we stored is compared against the digest the
+ * cluster actually recorded, so "anchored" is a claim the app can check rather
+ * than a badge it renders.
+ */
+export async function readAnchor(signature: string): Promise<AnchorOnChain> {
+  // Deliberately a raw JSON-RPC call rather than web3's getTransaction: we only
+  // want the memo string, and jsonParsed hands it to us without any
+  // versioned-message gymnastics.
+  try {
+    const response = await fetchWithTimeout(rpcUrl(), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "getTransaction",
+        params: [signature, { encoding: "jsonParsed", commitment: commitment(), maxSupportedTransactionVersion: 0 }],
+      }),
+    });
+    const payload = (await response.json()) as {
+      result?: {
+        slot?: number;
+        meta?: { logMessages?: string[] | null; err?: unknown } | null;
+        transaction?: { message?: { instructions?: { program?: string; programId?: string; parsed?: unknown }[] } };
+      };
+      error?: { message?: string };
+    };
+    if (payload.error) return { found: false, memo: null, slot: null, error: payload.error.message ?? "RPC error" };
+    const result = payload.result;
+    if (!result) return { found: false, memo: null, slot: null, error: "transaction not found on this cluster" };
+
+    const instructions = result.transaction?.message?.instructions ?? [];
+    const memoInstruction = instructions.find(
+      (instruction) => instruction.programId === MEMO_PROGRAM_ID.toBase58() || instruction.program === "spl-memo",
+    );
+    const parsed = memoInstruction?.parsed;
+    let memo = typeof parsed === "string" ? parsed : null;
+    if (!memo) {
+      const log = (result.meta?.logMessages ?? []).find((line) => line.includes("Memo (len"));
+      if (log) memo = log.replace(/^Program log: Memo \(len \d+\): /, "").replace(/^"|"$/g, "");
+    }
+    return { found: true, memo, slot: result.slot ?? null, error: null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      found: false,
+      memo: null,
+      slot: null,
+      error: /unreachable|fetch failed|timed out/i.test(message) ? `RPC unreachable: ${message}` : message,
+    };
+  }
+}

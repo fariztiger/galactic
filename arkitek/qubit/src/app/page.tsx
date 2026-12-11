@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityView, CreateWalletModal, MnemonicModal, Overview, SendModal, WalletsView } from "@/components/views";
 import { AttestationLab } from "@/components/lab";
+import { Footer } from "@/components/footer";
 import { Sidebar, Topbar, type Page } from "@/components/shell";
 import type { SchemeId } from "@/lib/footprint";
 import type { TransactionDto, WalletDto, WorkspaceDto } from "@/lib/types";
@@ -177,6 +178,7 @@ export default function Home() {
         )}
         {page === "Activity" && <ActivityView workspace={workspace} onRetry={retry} busy={busy} />}
         {page === "Attestation" && <AttestationLab wallets={workspace.wallets} />}
+        <Footer cluster={workspace.chain.cluster} />
       </main>
 
       {notice && <div className={`toast ${notice.tone === "warn" ? "warn" : ""}`}>{notice.text}</div>}

@@ -11,6 +11,7 @@ import {
   logout,
   spend,
   submit,
+  verifyAnchor,
 } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -67,6 +68,10 @@ export async function POST(request: Request) {
         if (!body.id) throw new Error("Transaction id is required.");
         await submit(String(body.id), user.id);
         return Response.json(await getWorkspace(user.id, user));
+      }
+      case "transaction.verifyAnchor": {
+        if (!body.id) throw new Error("Transaction id is required.");
+        return Response.json({ anchor: await verifyAnchor(user.id, String(body.id)) });
       }
       case "auth.logout": {
         await logout();

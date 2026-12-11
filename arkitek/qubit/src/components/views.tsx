@@ -133,7 +133,36 @@ function StatusBadge({ transaction }: { transaction: TransactionDto }) {
   return <Badge tone="amber" dot>Pending</Badge>;
 }
 
+type AnchorState = { state: "checking" | "match" | "mismatch" | "error"; detail?: string };
+
 export function TransactionTable({ transactions, onRetry, busy }: { transactions: TransactionDto[]; onRetry: (t: TransactionDto) => void; busy: boolean }) {
+  const [anchors, setAnchors] = useState<Record<string, AnchorState>>({});
+
+  async function checkAnchor(transaction: TransactionDto) {
+    setAnchors((current) => ({ ...current, [transaction.id]: { state: "checking" } }));
+    try {
+      const response = await fetch("/api/workspace", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "transaction.verifyAnchor", id: transaction.id }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.anchor) throw new Error(data.error ?? "verification failed");
+      const { match, memo, expected, error } = data.anchor as { match: boolean; memo: string | null; expected: string | null; error: string | null };
+      setAnchors((current) => ({
+        ...current,
+        [transaction.id]: error
+          ? { state: "error", detail: error }
+          : { state: match ? "match" : "mismatch", detail: memo ?? expected ?? "" },
+      }));
+    } catch (error) {
+      setAnchors((current) => ({
+        ...current,
+        [transaction.id]: { state: "error", detail: error instanceof Error ? error.message : "verification failed" },
+      }));
+    }
+  }
+
   if (!transactions.length) {
     return <EmptyState title="Nothing sent yet" description="Create a wallet, fund it from the devnet faucet, and send your first attested transfer." />;
   }
@@ -148,6 +177,7 @@ export function TransactionTable({ transactions, onRetry, busy }: { transactions
             <th>Amount</th>
             <th>Chain</th>
             <th>Attestation</th>
+            <th>On-chain anchor</th>
             <th />
           </tr>
         </thead>
@@ -176,6 +206,9 @@ export function TransactionTable({ transactions, onRetry, busy }: { transactions
                   </span>
                 )}
               </td>
+              <td>
+                <AnchorCell transaction={t} state={anchors[t.id]} onCheck={() => checkAnchor(t)} />
+              </td>
               <td className="row-actions">
                 {t.chainSignature ? (
                   <a className="text-button" href={`https://explorer.solana.com/tx/${t.chainSignature}?cluster=${t.walletId ? "devnet" : "devnet"}`} target="_blank" rel="noreferrer">
@@ -196,6 +229,31 @@ export function TransactionTable({ transactions, onRetry, busy }: { transactions
         </tbody>
       </table>
     </div>
+  );
+}
+
+export function AnchorCell({ transaction, state, onCheck }: { transaction: TransactionDto; state?: AnchorState; onCheck: () => void }) {
+  if (!transaction.anchorDigest) return <span className="muted small">—</span>;
+  const digest = transaction.anchorDigest.slice(0, 10);
+  if (!transaction.chainSignature) return <span className="muted small" title="Anchored once the transaction lands">queued · {digest}…</span>;
+  if (!state || state.state === "checking") {
+    return (
+      <button className="text-button" onClick={onCheck} disabled={state?.state === "checking"} title="Read the memo back from the cluster">
+        {state?.state === "checking" ? "checking…" : `${digest}… check`}
+      </button>
+    );
+  }
+  if (state.state === "match") {
+    return (
+      <span className="badge green" title={state.detail}>
+        <Check size={11} /> anchored {digest}…
+      </span>
+    );
+  }
+  return (
+    <span className="badge amber" title={state.detail}>
+      <CircleAlert size={11} /> {state.state === "mismatch" ? "mismatch" : "unverified"}
+    </span>
   );
 }
 
