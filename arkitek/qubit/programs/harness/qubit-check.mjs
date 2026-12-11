@@ -171,8 +171,14 @@ async function main() {
   console.log(`AUTHORITY=${authority.publicKey.toBase58()}`);
   console.log(`RECORD_PDA=${record.toBase58()}`);
 
-  const airdrop = await connection.requestAirdrop(authority.publicKey, 2_000_000_000);
-  await connection.confirmTransaction(airdrop, 'confirmed');
+  // Both keypairs are fresh: the payer needs lamports for fees, the authority
+  // needs them because the program creates the record account from its account.
+  for (const who of [payer, authority]) {
+    const airdrop = await connection.requestAirdrop(who.publicKey, 2_000_000_000);
+    await connection.confirmTransaction(airdrop, 'confirmed');
+    const balance = await connection.getBalance(who.publicKey, 'confirmed');
+    console.log(`FUNDED ${who.publicKey.toBase58()} lamports=${balance}`);
+  }
 
   // 1. the first attestation lands, with the record created at the PDA
   const firstSignature = await send(
