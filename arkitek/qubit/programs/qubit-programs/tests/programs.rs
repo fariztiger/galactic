@@ -50,6 +50,15 @@ async fn attestation_is_recorded_once_and_consumed_once() {
     program_test.add_program("qubit_programs", program_id, None);
     let (banks_client, payer, recent_blockhash) = program_test.start().await;
 
+    // Diagnostic: is the program account actually in the bank?
+    match banks_client.get_account(program_id).await.unwrap() {
+        Some(a) => println!(
+            "DIAG program account: executable={} owner={} len={}",
+            a.executable, a.owner, a.data.len()
+        ),
+        None => println!("DIAG program account: MISSING for {}", program_id),
+    }
+
     let authority = Keypair::new();
     let (record, _bump) = record_address(&authority.pubkey(), &program_id);
     let digest = [42u8; 32];
