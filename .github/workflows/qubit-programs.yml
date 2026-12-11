@@ -66,12 +66,23 @@ jobs:
           cargo-build-sbf --version || true
           rustc --version || true
 
-      - name: Test on SBF
+      # Build and run as two steps on purpose. `cargo test-sbf` builds with the
+      # default sBPF version, which today's runtimes reject at deployment: the
+      # program lands in an account, the cache marks it FailedVerification, and
+      # every call says "Program is not deployed". Passing --arch v3 here and
+      # handing the tests the same directory keeps compiler and runtime agreed.
+      - name: Build on SBF (sBPF v3)
         run: |
           set -o pipefail
           solana --version
-          cargo-build-sbf --version || true
-          cargo test-sbf -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
+          cargo-build-sbf --arch v3 2>&1 | tee sbf-build.log
+          ls -l target/deploy/
+
+      - name: Test on SBF
+        run: |
+          set -o pipefail
+          SBF_OUT_DIR="$PWD/target/deploy" BPF_OUT_DIR="$PWD/target/deploy" \
+            cargo test -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
 
       - name: Check the program actually built
         if: always()
