@@ -49,15 +49,18 @@ fn bit_reverse(mut x: usize) -> usize {
     y
 }
 
-/// Cooley-Tukey NTT. `root` must be a primitive 2N-th root of unity mod q.
-pub fn ntt(coeffs: &mut [u64], root: u64) {
-    assert_eq!(coeffs.len(), N);
+/// Bit-reversal permutation over N = 2^9 points. It is its own inverse.
+fn permute(coeffs: &mut [u64]) {
     for i in 0..N {
         let j = bit_reverse(i);
         if j > i {
             coeffs.swap(i, j);
         }
     }
+}
+
+/// The butterflies alone: X_k = sum_j x_j root^(jk), in place.
+fn butterflies(coeffs: &mut [u64], root: u64) {
     let mut length = 2usize;
     while length <= N {
         let step = powmod(root, (2 * N / length) as u64);
@@ -76,12 +79,22 @@ pub fn ntt(coeffs: &mut [u64], root: u64) {
     }
 }
 
-/// Inverse transform: reverse the point order, transform with the inverse root,
-/// then scale by N^-1. Same shape as the reference implementation.
+/// Cooley-Tukey NTT. `root` must be a primitive 2N-th root of unity mod q.
+pub fn ntt(coeffs: &mut [u64], root: u64) {
+    assert_eq!(coeffs.len(), N);
+    permute(coeffs);
+    butterflies(coeffs, root);
+}
+
+/// Inverse of `ntt`, and the exact inverse or it is worthless: undo the
+/// butterflies with the inverse root, undo the permutation, divide by N.
+/// The earlier version copied the Falcon reference's reverse-elements-1.. trick
+/// and did not round trip; the round-trip assertion in `bench_ntt` is what
+/// caught it.
 pub fn intt(coeffs: &mut [u64], root: u64) {
     assert_eq!(coeffs.len(), N);
-    coeffs[1..].reverse();
-    ntt(coeffs, invmod(root));
+    butterflies(coeffs, invmod(root));
+    permute(coeffs);
     let n_inv = invmod(N as u64);
     for coefficient in coeffs.iter_mut() {
         *coefficient = mulmod(*coefficient, n_inv);
