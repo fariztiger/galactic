@@ -1,3 +1,7 @@
+# A package can also be its own workspace root. solana-verify mounts a workspace
+# and builds from it; without this table the crate looks like a loose package.
+[workspace]
+
 [package]
 name = "qubit-programs"
 version = "0.1.0"
