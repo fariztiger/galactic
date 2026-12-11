@@ -1,0 +1,11 @@
+{
+  "name": "QuBit attestation registry",
+  "project_url": "https://qubit-wallet-fawn.vercel.app",
+  "contacts": [
+    "link:https://github.com/fariztiger/galactic/issues"
+  ],
+  "policy": "https://github.com/fariztiger/galactic/blob/main/arkitek/qubit/SUBMISSION.md",
+  "source_code": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit/programs/playground",
+  "preferred_languages": "en",
+  "acknowledgements": "Hackathon submission. Not audited, and not a verified build: the on-chain bytes were deployed from Solana Playground, so they are not reproducible from this repository yet. That is stated rather than implied - see the submission notes."
+}
