@@ -187,9 +187,15 @@ jobs:
             tail -n 400 "$H/harness.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no harness log"
             echo '```'
           } > ci/RESULTS.md
+          # The built binary, at a stable raw URL. Devnet only accepts sBPF v3
+          # now, and some build surfaces (the browser IDE's toolchain, older
+          # CLIs) still emit v0 — so a deployed program has to be possible from
+          # the artifact that CI measured, not from whatever a UI compiles.
+          cp "$P/target/deploy/qubit_programs.so" ci/qubit_programs.so
+          ( cd ci && sha256sum qubit_programs.so > qubit_programs.so.sha256 )
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
-          git add ci/RESULTS.md
+          git add ci/RESULTS.md ci/qubit_programs.so ci/qubit_programs.so.sha256
           git commit -m "SBF results for ${GITHUB_SHA}" || echo "nothing to commit"
           git push --force origin HEAD:ci/qubit-programs
 
