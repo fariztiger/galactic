@@ -74,37 +74,36 @@ jobs:
 
       - name: Publish measurements to a results branch
         if: always()
-        continue-on-error: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p /tmp/results
+          set -x
+          rm -rf /tmp/results-repo && mkdir -p /tmp/results-repo
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/results-repo
+          cd /tmp/results-repo
+          git checkout -B ci/qubit-programs origin/ci/qubit-programs 2>/dev/null || git checkout -B ci/qubit-programs
+          mkdir -p ci
           {
             echo "# SBF measurements"
             echo
-            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "Commit: $GITHUB_SHA"
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "Commit: ${GITHUB_SHA}"
             echo
             echo '```'
-            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" sbf-test.log || echo "no measurements captured"
+            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null || echo "no measurements captured"
             echo '```'
             echo
-            echo "## Log tail"
+            echo "## Log (last 300 lines, ANSI stripped)"
             echo
             echo '```'
-            tail -n 80 sbf-test.log | sed -e 's/\x1b\[[0-9;]*m//g'
+            tail -n 300 "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no log file"
             echo '```'
-          } > /tmp/results/RESULTS.md
-          cd "$GITHUB_WORKSPACE"
+          } > ci/RESULTS.md
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
-          git checkout --orphan ci/qubit-programs 2>/dev/null || git checkout ci/qubit-programs
-          git rm -rf --cached . >/dev/null 2>&1 || true
-          mkdir -p ci
-          cp /tmp/results/RESULTS.md ci/RESULTS.md
           git add ci/RESULTS.md
-          git commit -m "SBF measurements for $GITHUB_SHA" || true
-          git push --force origin ci/qubit-programs
+          git commit -m "SBF measurements for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-programs
 
       - name: Upload artifacts
         if: always()
