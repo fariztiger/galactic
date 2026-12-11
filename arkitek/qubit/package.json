@@ -16,6 +16,8 @@
     "@noble/hashes": "^2.5.0",
     "@noble/post-quantum": "0.8.0",
     "@scure/bip39": "^2.5.0",
+    "@solana-program/program-metadata": "^0.11.0",
+    "@solana/kit": "^8.6.0",
     "@solana/web3.js": "^1.98.0",
     "drizzle-orm": "0.45.2",
     "ed25519-hd-key": "^2.0.0",
