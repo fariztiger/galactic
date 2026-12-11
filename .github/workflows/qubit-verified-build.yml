@@ -145,6 +145,38 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Sandbox and mobile both make the Actions log zip awkward to reach, so the
+      # failure writes itself to the ci branch where `git show` can read it.
+      - name: Publish the failure log to ci/qubit-verified
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          LOG="$GITHUB_WORKSPACE/$MOUNT_PATH/verified-build.log"
+          rm -rf /tmp/failout && git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/failout
+          cd /tmp/failout
+          if git ls-remote --exit-code --heads origin ci/qubit-verified >/dev/null 2>&1; then
+            git fetch --depth 1 origin ci/qubit-verified
+            git checkout -B ci/qubit-verified FETCH_HEAD
+          else
+            git checkout --orphan ci/qubit-verified
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p ci
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "run:    $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "---"
+            if [ -f "$LOG" ]; then tail -n 200 "$LOG"; else echo "no verified-build.log produced"; fi
+          } > ci/FAILED.log
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git add ci/FAILED.log
+          git commit -m "Failure log for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-verified
+
       - name: Upload the lock file for one-time commit
         uses: actions/upload-artifact@v4
         with:
