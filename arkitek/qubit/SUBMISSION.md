@@ -11,7 +11,7 @@ attestation digest is then anchored on-chain and re-read back, so the record is 
 | Wallet keys, BIP-39 derivation, devnet transfers | Real. Real keypairs, real devnet transactions. |
 | Falcon-512 sign + verify before relay | Real, in-process, using `@noble/post-quantum`. |
 | Attestation anchored on-chain | Real: the registry program writes the digest into a 128-byte per-wallet record account, and the UI re-reads that account and compares digests. No memos. |
-| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at `1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`. |
+| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`. Not verified-build and no `security.txt`: deployed, not audited. |
 | The chain verifying the *post-quantum signature* | **Not implemented, on purpose.** Measured, not hand-waved: see the compute numbers below. |
 | Lifeline (offline relay) | A footer sub-utility, not a second product. |
 
