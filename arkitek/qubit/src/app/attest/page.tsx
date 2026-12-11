@@ -191,7 +191,7 @@ export default function AttestPage() {
       const available = await connection.getBalance(authority, "confirmed");
       if (available === 0) {
         throw new Error(
-          `${authority.toBase58()} has 0 devnet SOL. Fund it at faucet.solana.com — and if you are using Phantom, check that the wallet is on Devnet (Settings → Developer Settings → Change Network), not Testnet Mode.`,
+          `${authority.toBase58()} has 0 devnet SOL. Fund it at faucet.solana.com — and in Phantom, Testnet Mode must be on with "Solana Devnet" selected (Settings → Developer Settings → Testnet Mode), not "Solana Testnet".`,
         );
       }
 
@@ -390,8 +390,9 @@ export default function AttestPage() {
                     ? "Phantom is installed in this browser."
                     : "Phantom was not detected — install it from phantom.app, or use the keypair tab."}
                   <br />
-                  The wallet must be on <strong>Devnet</strong>, not Phantom&apos;s Testnet Mode. Settings → Developer
-                  Settings → Change Network → Devnet.
+                  In Phantom: Settings → Developer Settings → turn <strong>Testnet Mode</strong> on, then select{" "}
+                  <strong>Solana Devnet</strong>. Testnet Mode also offers <em>Solana Testnet</em>, which is a different
+                  cluster — the registry program is only on devnet.
                 </p>
               </div>
             )

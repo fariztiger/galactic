@@ -18,7 +18,7 @@ This is Phase 1 and Phase 2 of the roadmap started from the two uploaded archive
 
 ## Try the deployed one
 
-<https://qubit-wallet-fawn.vercel.app/attest> → connect Phantom (set to **Devnet**, not Phantom's Testnet Mode) → fund
+<https://qubit-wallet-fawn.vercel.app/attest> → connect Phantom (Settings → Developer Settings → Testnet Mode on → **Solana Devnet**) → fund
 the address from faucet.solana.com if it reads 0 → **Sign with Phantom**. You get back the 32-byte digest that landed in
 the record account, the Falcon key hash, and explorer links. The signature is verified in your tab; the chain stores the
 commitment, which is the honest version of the claim.

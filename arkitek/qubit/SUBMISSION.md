@@ -23,8 +23,8 @@ is a throwaway generated for the demo, not a secret anyone should reuse.
 ### Try it in a minute
 
 1. Open <https://qubit-wallet-fawn.vercel.app/attest>.
-2. Put Phantom on **Devnet**: Settings → Developer Settings → Change Network. (Phantom's *Testnet Mode* is a different
-   cluster and will not have your devnet funds.)
+2. In Phantom: Settings → Developer Settings → turn **Testnet Mode** on, then select **Solana Devnet**. (Testnet Mode
+   also offers *Solana Testnet*, which is a different cluster — the registry program is deployed to devnet.)
 3. **Connect Phantom**, then fund the address at <https://faucet.solana.com> if the balance reads 0 — the page offers
    the link when it does.
 4. Press **Sign with Phantom**. Phantom shows one transaction containing a lamport transfer and a
