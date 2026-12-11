@@ -1,0 +1,95 @@
+{
+  "address": "1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk",
+  "metadata": {
+    "name": "qubit_programs",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "QuBit attestation registry and NTT benchmark. Native Rust program: 1-byte instruction tags, fixed-width little-endian records. IDL written by hand from src/lib.rs."
+  },
+  "instructions": [
+    {
+      "name": "record_attestation",
+      "docs": [
+        "Writes a post-quantum attestation digest against the signer's wallet.",
+        "A new record must start at nonce 1; afterwards nonce must be previous + 1.",
+        "scheme: 1 = falcon-512, 2 = ml-dsa-44."
+      ],
+      "discriminator": [0],
+      "accounts": [
+        {
+          "name": "record",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              { "kind": "const", "value": [113, 117, 98, 105, 116] },
+              { "kind": "account", "path": "authority" }
+            ]
+          }
+        },
+        { "name": "authority", "writable": true, "signer": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "digest", "type": { "array": ["u8", 32] } },
+        { "name": "nonce", "type": "u64" },
+        { "name": "scheme", "type": "u8" },
+        { "name": "pq_key_hash", "type": { "array": ["u8", 32] } }
+      ]
+    },
+    {
+      "name": "consume",
+      "docs": [
+        "Marks the attested digest as used, once. Fails on replay or digest mismatch."
+      ],
+      "discriminator": [1],
+      "accounts": [
+        { "name": "record", "writable": true },
+        { "name": "payer", "signer": true }
+      ],
+      "args": [
+        { "name": "digest", "type": { "array": ["u8", 32] } }
+      ]
+    },
+    {
+      "name": "bench_ntt",
+      "docs": [
+        "Runs Falcon-512's NTT forward + inverse on-chain. root must be a primitive 2N-th root of unity mod Q.",
+        "Returns 32 bytes of return data: three u64 checksums, round_trip_ok, changed, 6 bytes of coeff0."
+      ],
+      "discriminator": [2],
+      "accounts": [
+        { "name": "payer", "signer": true }
+      ],
+      "args": [
+        { "name": "root", "type": "u64" }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Record",
+      "discriminator": [113, 117, 98, 105, 116, 118, 49, 0]
+    }
+  ],
+  "types": [
+    {
+      "name": "Record",
+      "docs": [
+        "128-byte account: 8-byte magic 'qubitv1\\0' (used as discriminator), then the fields below, then zero padding."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "authority", "type": "pubkey" },
+          { "name": "pq_key_hash", "type": { "array": ["u8", 32] } },
+          { "name": "digest", "type": { "array": ["u8", 32] } },
+          { "name": "nonce", "type": "u64" },
+          { "name": "scheme", "type": "u8" },
+          { "name": "consumed", "type": "bool" },
+          { "name": "bump", "type": "u8" }
+        ]
+      }
+    }
+  ],
+  "errors": []
+}
