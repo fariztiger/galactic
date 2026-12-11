@@ -135,15 +135,16 @@ jobs:
             echo "## Log (last 800 lines, ANSI stripped)"
             echo
             echo '```'
-            echo "## Build log"
+            echo "## Build (toolchain, sBPF flags, artifact)"
             echo
             echo '```'
-            ( head -5 sbf-build.log; grep -iE "error|warn|verif|flags|arch" sbf-build.log | head -40 ) 2>/dev/null || true
-            readelf -h target/deploy/qubit_programs.so 2>/dev/null | grep -iE "Flags|Class|Machine" || true
-            ls -l target/deploy/ || true
+            P="${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs"
+            solana --version || true
+            cargo-build-sbf --version || true
+            grep -iE "error|warning: unused|arch|verif" "$P/sbf-build.log" 2>/dev/null | head -20 || echo "no build log"
+            readelf -h "$P/target/deploy/qubit_programs.so" 2>/dev/null | grep -iE "Flags" || echo "no readelf"
+            ls -l "$P/target/deploy/" 2>/dev/null || true
             echo '```'
-            echo
-            grep -nE "FailedVerification|Verifier error|ELF error|not cached|DelayVisibility|visibility" "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | head -20 || true
             echo
             tail -n 800 "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no log file"
             echo '```'
