@@ -59,14 +59,20 @@ jobs:
         run: cargo install solana-verify --locked
 
       # solana-verify refuses to build without a lock file, and verification
-      # re-builds from the repo, so the lock file must be committed.
-      - name: Cargo.lock must be committed
+      # re-builds from the repo, so the lock file must eventually be committed.
+      # It is not in the repo yet: generate it here, upload it, and commit the
+      # artifact once. After that this step is a no-op and the build is pinned.
+      - name: Ensure a lock file
         run: |
           set -euo pipefail
-          test -f "$MOUNT_PATH/Cargo.lock" || {
-            echo "::error::$MOUNT_PATH/Cargo.lock is missing (or git-ignored). Commit it."
-            exit 1
-          }
+          cd "$MOUNT_PATH"
+          if [ -f Cargo.lock ]; then
+            echo "Cargo.lock present (committed) - build is pinned"
+          else
+            echo "::warning::Cargo.lock is not committed; generating one for this build. Commit the uploaded artifact to pin future builds."
+            cargo generate-lockfile
+          fi
+          sha256sum Cargo.lock | tee Cargo.lock.sha256
 
       - name: Deterministic build in Docker (sBPF v3)
         env:
@@ -99,6 +105,43 @@ jobs:
             sha256sum "$MOUNT_PATH/target/deploy/${LIB_NAME}.so"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Read-only comparison against what is actually deployed. No signature,
+      # no key: this answers "would verifying this build succeed, or will it
+      # mismatch the Playground-built binary that is on devnet today?" before
+      # anyone spends an upgrade on it.
+      - name: Compare with devnet
+        env:
+          PROGRAM_ID: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+          RPC_URL: https://api.devnet.solana.com
+        run: |
+          set -uo pipefail
+          BUILT=$(awk '{print $1}' "$MOUNT_PATH/executable-hash.txt" | tail -n1)
+          ONCHAIN=$(solana-verify get-program-hash -u "$RPC_URL" "$PROGRAM_ID" 2>/dev/null | tail -n1 || true)
+          echo "built:   $BUILT"
+          echo "onchain: ${ONCHAIN:-<could not read>}"
+          {
+            echo ""
+            echo "## Does it match devnet?"
+            echo
+            echo "| | hash |"
+            echo "| --- | --- |"
+            echo "| this build | \`$BUILT\` |"
+            echo "| deployed | \`${ONCHAIN:-unreadable}\` |"
+            echo
+            if [ -n "${ONCHAIN:-}" ] && [ "$BUILT" = "$ONCHAIN" ]; then
+              echo "**Match.** The deployed program was built from this source; \`solana-verify verify-from-repo\` will pass."
+            else
+              echo "**Mismatch.** The deployed binary came from Solana Playground, so verification will fail until this build is deployed over it — an upgrade signed by the program authority."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the lock file for one-time commit
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: ${{ env.MOUNT_PATH }}/Cargo.lock
+          if-no-files-found: warn
 
       - name: Publish binary to ci/qubit-verified
         env:
@@ -136,4 +179,5 @@ jobs:
             arkitek/qubit/programs/qubit-programs/target/deploy/*.so
             arkitek/qubit/programs/qubit-programs/verified-build.log
             arkitek/qubit/programs/qubit-programs/executable-hash.txt
+            arkitek/qubit/programs/qubit-programs/Cargo.lock
           if-no-files-found: warn
