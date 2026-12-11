@@ -86,15 +86,19 @@ pub fn ntt(coeffs: &mut [u64], root: u64) {
     butterflies(coeffs, root);
 }
 
-/// Inverse of `ntt`, and the exact inverse or it is worthless: undo the
-/// butterflies with the inverse root, undo the permutation, divide by N.
-/// The earlier version copied the Falcon reference's reverse-elements-1.. trick
-/// and did not round trip; the round-trip assertion in `bench_ntt` is what
-/// caught it.
+/// Inverse of `ntt`, and the exact inverse or it is worthless.
+///
+/// `butterflies(u)` computes the transform of the vector whose bit-reversed
+/// order is `u`, so `butterflies(permute(x))` is the forward transform of `x`.
+/// Run the same shape with the inverse root over `permute(X)` and the two
+/// permutations cancel, leaving N·x; divide by N and you are back where you
+/// started. Two earlier versions got the order wrong (butterflies-then-permute,
+/// and the Falcon reference's reverse-elements-1.. trick, which belongs to its
+/// negacyclic transform, not this one) and did not round trip.
 pub fn intt(coeffs: &mut [u64], root: u64) {
     assert_eq!(coeffs.len(), N);
-    butterflies(coeffs, invmod(root));
     permute(coeffs);
+    butterflies(coeffs, invmod(root));
     let n_inv = invmod(N as u64);
     for coefficient in coeffs.iter_mut() {
         *coefficient = mulmod(*coefficient, n_inv);
