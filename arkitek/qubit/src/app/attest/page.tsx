@@ -1,44 +1,78 @@
 "use client";
 
 /**
- * Attest from the browser.
+ * Sign a spend — from a real wallet.
  *
- * The wallet app signs server-side, which means whoever talks to devnet holds
- * the key — and that is the machine the whole thing has to run on. This page
- * inverts that for the demo: the keypair is pasted here, the Falcon-512
- * signature, the digest and the Solana transaction are all produced in the
- * browser, and the transaction goes straight from this tab to devnet.
+ * Two ways to be the signer:
+ *   1. Phantom. The extension holds the key, this page asks it to sign, and the
+ *      signed transaction goes straight to devnet from this tab. Nothing about
+ *      the private key ever reaches our server, because there is no server call
+ *      on this page at all.
+ *   2. A pasted keypair, for people reviewing this without an extension.
  *
- * Nothing is posted to our server. There is no server call on this page at all:
- * the only network traffic is JSON-RPC to the cluster you pick.
+ * Either way the post-quantum part is the same: a fresh Falcon-512 key signs the
+ * canonical claim bytes, the signature is verified HERE (the chain will not do
+ * it), and the hash of the Falcon public key plus the claim digest are written
+ * into the on-chain record by the registry program. The transaction carries the
+ * transfer and the attestation in one atomic instruction pair.
  *
- * What it does prove: a spend carrying a post-quantum attestation lands on
- * devnet, and the record account holds the digest of exactly the bytes that were
- * signed. What it does not prove: that the chain verified the Falcon signature —
- * it did not, and cannot at 255k CU per NTT (see docs/PHASE4.md).
+ * What this proves: a spend carrying a post-quantum witness lands on devnet, and
+ * the record account holds the digest of exactly the bytes that were signed.
+ * What it does not prove: that the chain verified the Falcon signature. It did
+ * not, and cannot at 255k CU per NTT — see docs/PHASE4.md.
  */
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { falcon512 } from "@noble/post-quantum/falcon.js";
-import { base58Decode } from "@/lib/bytes";
+import { base58Decode, isValidAddress } from "@/lib/bytes";
 import { DOMAINS, claimBytes, type SpendClaim } from "@/lib/footprint";
 import { decodeRecord, programId, recordAddress, recordInstruction } from "@/lib/registry";
 
 const RPC = "https://api.devnet.solana.com";
+const CLUSTER = "devnet";
+
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const short = (value: string, head = 6, tail = 4) =>
+  value.length > head + tail + 1 ? `${value.slice(0, head)}…${value.slice(-tail)}` : value;
+
+/** The slice of Phantom's provider API this page uses. */
+interface PhantomProvider {
+  isPhantom?: boolean;
+  publicKey: PublicKey | null;
+  connect: (options?: { onlyIfTrusted?: boolean }) => Promise<{ publicKey: PublicKey }>;
+  disconnect: () => Promise<void>;
+  signTransaction: (transaction: Transaction) => Promise<Transaction>;
+  on?: (event: string, handler: (payload: { publicKey?: PublicKey }) => void) => void;
+  off?: (event: string, handler: (payload: { publicKey?: PublicKey }) => void) => void;
+}
+
+function phantom(): PhantomProvider | null {
+  if (typeof window === "undefined") return null;
+  const scope = window as unknown as { phantom?: { solana?: PhantomProvider }; solana?: PhantomProvider };
+  const provider = scope.phantom?.solana ?? scope.solana;
+  return provider?.isPhantom ? provider : null;
+}
+
+type Signer =
+  | { kind: "phantom"; address: string }
+  | { kind: "keypair"; address: string; keypair: Keypair }
+  | null;
 
 type Result = {
   authority: string;
+  via: string;
   nonce: number;
   digest: string;
+  lamports: number;
+  recipient: string;
   claim: SpendClaim;
-  signatureBytes: number;
-  signature: string;
+  falconSignatureBytes: number;
+  falconKeyHash: string;
   slot: number | null;
-  recordAddress: string;
+  signature: string;
+  record: string;
   onChainDigest: string | null;
   onChainNonce: number | null;
   match: boolean;
@@ -47,19 +81,88 @@ type Result = {
 function parseKeypair(text: string): Keypair {
   const trimmed = text.trim();
   if (!trimmed) throw new Error("paste a keypair first");
-  // Playground and solana-keygen both export a JSON array of 64 bytes.
   if (trimmed.startsWith("[")) return Keypair.fromSecretKey(new Uint8Array(JSON.parse(trimmed) as number[]));
   return Keypair.fromSecretKey(base58Decode(trimmed));
 }
 
 export default function AttestPage() {
+  const [hasPhantom, setHasPhantom] = useState(false);
+  const [connected, setConnected] = useState<string | null>(null);
+  const [mode, setMode] = useState<"phantom" | "keypair">("phantom");
   const [keypairText, setKeypairText] = useState("");
   const [recipient, setRecipient] = useState("");
   const [lamports, setLamports] = useState("1000");
-  const [status, setStatus] = useState<string>("");
+  const [balance, setBalance] = useState<bigint | null>(null);
+  const [status, setStatus] = useState("");
   const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState<string>("");
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Phantom injects the provider after the document loads, so probe for it and
+  // restore an existing connection quietly rather than asking again on reload.
+  useEffect(() => {
+    const provider = phantom();
+    setHasPhantom(Boolean(provider));
+    if (!provider) return;
+    void provider
+      .connect({ onlyIfTrusted: true })
+      .then(({ publicKey }) => setConnected(publicKey.toBase58()))
+      .catch(() => {
+        /* not trusted yet — the button is the way in */
+      });
+  }, []);
+
+  const signerAddress = mode === "phantom" ? connected : null;
+
+  const refreshBalance = useCallback(async (address: string) => {
+    try {
+      const connection = new Connection(RPC, "confirmed");
+      const value = await connection.getBalance(new PublicKey(address));
+      setBalance(BigInt(value));
+    } catch {
+      setBalance(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (signerAddress) void refreshBalance(signerAddress);
+  }, [signerAddress, refreshBalance]);
+
+  async function connectPhantom() {
+    setError("");
+    const provider = phantom();
+    if (!provider) {
+      setError("Phantom is not installed in this browser. Install it from phantom.app, or use the keypair tab.");
+      return;
+    }
+    try {
+      const { publicKey } = await provider.connect();
+      setConnected(publicKey.toBase58());
+      setMode("phantom");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Phantom refused the connection.");
+    }
+  }
+
+  async function disconnectPhantom() {
+    await phantom()?.disconnect().catch(() => {});
+    setConnected(null);
+    setBalance(null);
+  }
+
+  function generateThrowaway() {
+    const fresh = Keypair.generate();
+    setKeypairText(JSON.stringify(Array.from(fresh.secretKey)));
+    setMode("keypair");
+    setError("");
+  }
+
+  async function copy(value: string) {
+    await navigator.clipboard?.writeText(value).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
 
   async function send() {
     setBusy(true);
@@ -67,242 +170,429 @@ export default function AttestPage() {
     setResult(null);
     setStatus("");
     try {
-      const payer = parseKeypair(keypairText);
-      const authority = payer.publicKey;
       const connection = new Connection(RPC, "confirmed");
 
+      setStatus("finding the signer…");
+      let authority: PublicKey;
+      let keypair: Keypair | null = null;
+      let provider: PhantomProvider | null = null;
+      if (mode === "phantom") {
+        provider = phantom();
+        if (!provider) throw new Error("Phantom is not available — switch to the keypair tab.");
+        const { publicKey } = provider.publicKey ? { publicKey: provider.publicKey } : await provider.connect();
+        authority = publicKey;
+        setConnected(publicKey.toBase58());
+      } else {
+        keypair = parseKeypair(keypairText);
+        authority = keypair.publicKey;
+      }
+
       setStatus("reading the balance…");
-      const balance = await connection.getBalance(authority);
-      if (balance === 0) throw new Error(`${authority.toBase58()} has no devnet SOL`);
+      const available = await connection.getBalance(authority, "confirmed");
+      if (available === 0) {
+        throw new Error(
+          `${authority.toBase58()} has 0 devnet SOL. Fund it at faucet.solana.com — and if you are using Phantom, check that the wallet is on Devnet (Settings → Developer Settings → Change Network), not Testnet Mode.`,
+        );
+      }
 
       const to = recipient.trim() ? new PublicKey(recipient.trim()) : authority;
+      if (!isValidAddress(to.toBase58())) throw new Error("that recipient is not a Solana address");
       const amount = Number(lamports);
       if (!Number.isInteger(amount) || amount <= 0) throw new Error("lamports must be a positive whole number");
 
       setStatus("reading the attestation record…");
       const registry = programId();
       const recordPk = recordAddress(authority, registry);
-      const existingAccount = await connection.getAccountInfo(recordPk);
+      const existingAccount = await connection.getAccountInfo(recordPk, "confirmed");
       const existing = existingAccount ? decodeRecord(new Uint8Array(existingAccount.data)) : null;
       const nonce = existing ? existing.nonce + 1 : 1;
 
       const claim: SpendClaim = {
         domain: DOMAINS.spend,
-        cluster: "devnet",
+        cluster: CLUSTER,
         wallet: authority.toBase58(),
         recipient: to.toBase58(),
         lamports: amount,
         nonce: crypto.randomUUID(),
         issuedAt: new Date().toISOString(),
       };
-      const digest = hex(sha256(claimBytes(claim)));
+      const claimBytesValue = claimBytes(claim);
+      const digest = hex(sha256(claimBytesValue));
 
       setStatus("signing the claim with Falcon-512…");
       const witness = falcon512.keygen();
-      const signature = falcon512.sign(claimBytes(claim), witness.secretKey);
-      // Verified here, before anything is sent: the chain will not do this for us.
-      if (!falcon512.verify(signature, claimBytes(claim), witness.publicKey)) throw new Error("the Falcon signature did not verify locally");
-      const pqKeyHash = hex(sha256(witness.publicKey));
+      const falconSignature = falcon512.sign(claimBytesValue, witness.secretKey);
+      // Checked here, in this tab, before anything is sent: the chain will not.
+      if (!falcon512.verify(falconSignature, claimBytesValue, witness.publicKey)) {
+        throw new Error("the Falcon-512 signature did not verify locally — refusing to anchor it");
+      }
+      const falconKeyHash = hex(sha256(witness.publicKey));
 
-      setStatus("building and signing the transaction…");
-      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+      setStatus("building the transaction…");
+      const { blockhash } = await connection.getLatestBlockhash("confirmed");
       const transaction = new Transaction({ feePayer: authority, recentBlockhash: blockhash })
         .add(SystemProgram.transfer({ fromPubkey: authority, toPubkey: to, lamports: amount }))
-        .add(recordInstruction({ authority, digest, nonce, scheme: "falcon-512", pqKeyHash }, registry));
-      transaction.sign(payer);
+        .add(recordInstruction({ authority, digest, nonce, scheme: "falcon-512", pqKeyHash: falconKeyHash }, registry));
 
-      setStatus("sending to devnet…");
-      const txSignature = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: false, maxRetries: 3 });
-
-      setStatus("waiting for confirmation…");
-      let slot: number | null = null;
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const { value } = await connection.getSignatureStatuses([txSignature]);
-        const entry = value[0];
-        if (entry?.err) throw new Error(`transaction failed on-chain: ${JSON.stringify(entry.err)}`);
-        if (entry?.confirmationStatus === "confirmed" || entry?.confirmationStatus === "finalized") {
-          slot = entry.slot ?? null;
-          break;
-        }
-        if ((await connection.getBlockHeight("confirmed")) > lastValidBlockHeight) throw new Error("transaction expired before confirmation");
-        await sleep(500);
+      setStatus(mode === "phantom" ? "waiting for Phantom to sign…" : "signing the transaction…");
+      if (provider) {
+        const signed = await provider.signTransaction(transaction);
+        const raw = signed.serialize();
+        setStatus("sending to devnet…");
+        const signature = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
+        await finish(connection, signature, { claim, digest, nonce, falconKeyHash, signatureBytes: falconSignature.length, authority, to, amount, recordPk, registry, via: "Phantom" });
+      } else if (keypair) {
+        transaction.sign(keypair);
+        setStatus("sending to devnet…");
+        const signature = await connection.sendRawTransaction(transaction.serialize(), { skipPreflight: false, maxRetries: 3 });
+        await finish(connection, signature, { claim, digest, nonce, falconKeyHash, signatureBytes: falconSignature.length, authority, to, amount, recordPk, registry, via: "pasted keypair" });
+      } else {
+        throw new Error("no signer");
       }
-      if (slot === null) throw new Error("timed out waiting for confirmation");
-
-      setStatus("reading the record back from the program…");
-      const written = await connection.getAccountInfo(recordPk, "confirmed");
-      const decoded = written ? decodeRecord(new Uint8Array(written.data)) : null;
-
-      setResult({
-        authority: authority.toBase58(),
-        nonce,
-        digest,
-        claim,
-        signatureBytes: signature.length,
-        signature: txSignature,
-        slot,
-        recordAddress: recordPk.toBase58(),
-        onChainDigest: decoded?.digest ?? null,
-        onChainNonce: decoded?.nonce ?? null,
-        match: decoded?.digest === digest,
-      });
-      setStatus("");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setError(message);
       setStatus("");
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <main style={{ maxWidth: 760, margin: "0 auto", padding: "48px 24px", lineHeight: 1.6 }}>
-      <h1 style={{ fontSize: 28, fontWeight: 600, marginBottom: 8 }}>Attest a spend from the browser</h1>
-      <p style={{ opacity: 0.75, marginBottom: 24 }}>
-        The keypair stays in this tab. The Falcon-512 signature, the digest and the Solana transaction are all built
-        here, and the only network traffic is JSON-RPC to devnet.
-      </p>
+  async function finish(
+    connection: Connection,
+    signature: string,
+    ctx: {
+      claim: SpendClaim;
+      digest: string;
+      nonce: number;
+      falconKeyHash: string;
+      signatureBytes: number;
+      authority: PublicKey;
+      to: PublicKey;
+      amount: number;
+      recordPk: PublicKey;
+      registry: PublicKey;
+      via: string;
+    },
+  ) {
+    setStatus("waiting for confirmation…");
+    let slot: number | null = null;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const { value } = await connection.getSignatureStatuses([signature]);
+      const status = value[0];
+      if (status?.err) throw new Error(`devnet rejected the transaction: ${JSON.stringify(status.err)}`);
+      if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") {
+        slot = status.slot;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
 
-      <p style={{ background: "#fff3cd", border: "1px solid #e0c068", borderRadius: 8, padding: "12px 14px", fontSize: 14, marginBottom: 24 }}>
-        This page asks for a secret key, which is a thing a page should almost never do. It is devnet-only and the
-        key never leaves this tab — but treat what you paste as exposed. A throwaway wallet is safest: generate one
-        below and fund it from <a href="https://faucet.solana.com" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>faucet.solana.com</a>.
-        The Playground wallet that deployed the program also works, if you accept that it is the program's upgrade
-        authority and its key would then live in this page.
-      </p>
+    setStatus("reading the record back from the chain…");
+    const written = await connection.getAccountInfo(ctx.recordPk, "confirmed");
+    const decoded = written ? decodeRecord(new Uint8Array(written.data)) : null;
 
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-        <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Keypair — JSON array or base58</label>
-        <button
-          onClick={() => {
-            const fresh = Keypair.generate();
-            setKeypairText(JSON.stringify(Array.from(fresh.secretKey)));
-            setRecipient(fresh.publicKey.toBase58());
-          }}
-          style={{ background: "none", border: 0, padding: 0, fontSize: 13, textDecoration: "underline", cursor: "pointer" }}
-        >
-          generate a throwaway wallet
-        </button>
-      </div>
-      <textarea
-        value={keypairText}
-        onChange={(event) => setKeypairText(event.target.value)}
-        rows={3}
-        spellCheck={false}
-        placeholder='[12,34,...] or 4vJ9JU1b…'
-        style={{ width: "100%", fontFamily: "monospace", fontSize: 12, padding: 10, border: "1px solid #ccc", borderRadius: 8, marginBottom: 16 }}
-      />
-
-      <div style={{ display: "flex", gap: 12, marginBottom: 24 }}>
-        <div style={{ flex: 2 }}>
-          <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Recipient (blank = yourself)</label>
-          <input
-            value={recipient}
-            onChange={(event) => setRecipient(event.target.value)}
-            placeholder="a devnet address"
-            spellCheck={false}
-            style={{ width: "100%", fontFamily: "monospace", fontSize: 12, padding: 10, border: "1px solid #ccc", borderRadius: 8 }}
-          />
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Lamports</label>
-          <input
-            value={lamports}
-            onChange={(event) => setLamports(event.target.value)}
-            inputMode="numeric"
-            style={{ width: "100%", fontSize: 14, padding: 10, border: "1px solid #ccc", borderRadius: 8 }}
-          />
-        </div>
-      </div>
-
-      <button
-        onClick={send}
-        disabled={busy}
-        style={{ background: busy ? "#999" : "#111", color: "#fff", border: 0, borderRadius: 8, padding: "12px 20px", fontSize: 15, cursor: busy ? "default" : "pointer" }}
-      >
-        {busy ? "working…" : "Sign and send"}
-      </button>
-
-      {status ? <p style={{ marginTop: 16, fontSize: 14, opacity: 0.75 }}>{status}</p> : null}
-
-      {error ? (
-        <p style={{ marginTop: 16, background: "#fde8e8", border: "1px solid #e0a0a0", borderRadius: 8, padding: "12px 14px", fontSize: 14 }}>
-          {error}
-        </p>
-      ) : null}
-
-      {result ? (
-        <section style={{ marginTop: 28 }}>
-          <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 12 }}>
-            {result.match ? "✓ the record on-chain holds this digest" : "✗ the record does not match"}
-          </h2>
-          <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
-            <tbody>
-              {[
-                ["authority", result.authority],
-                ["recipient / lamports", `${result.claim.recipient} / ${result.claim.lamports}`],
-                ["falcon-512 signature", `${result.signatureBytes} bytes, verified in this tab`],
-                ["claim nonce", result.claim.nonce],
-                ["digest (signed bytes)", result.digest],
-                ["record account", result.recordAddress],
-                ["nonce written", String(result.nonce)],
-                ["nonce read back", String(result.onChainNonce)],
-                ["digest read back", result.onChainDigest ?? "(no record)"],
-                ["transaction", result.signature],
-                ["slot", String(result.slot)],
-              ].map(([label, value]) => (
-                <tr key={label}>
-                  <td style={{ padding: "6px 12px 6px 0", opacity: 0.6, whiteSpace: "nowrap", verticalAlign: "top" }}>{label}</td>
-                  <td style={{ padding: "6px 0", fontFamily: "monospace", wordBreak: "break-all" }}>{value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <p style={{ marginTop: 18, fontSize: 13, opacity: 0.75 }}>
-            <a href={`https://explorer.solana.com/tx/${result.signature}?cluster=devnet`} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>
-              the transaction
-            </a>
-            {" · "}
-            <a href={`https://explorer.solana.com/address/${result.recordAddress}?cluster=devnet`} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>
-              the record account
-            </a>
-            {" · "}
-            <a href={`https://explorer.solana.com/address/${programId().toBase58()}?cluster=devnet`} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>
-              the program
-            </a>
-          </p>
-
-          <details style={{ marginTop: 18, fontSize: 13 }}>
-            <summary style={{ cursor: "pointer", fontWeight: 600 }}>the claim, as canonical bytes</summary>
-            <pre style={{ background: "#f5f5f5", padding: 12, borderRadius: 8, overflowX: "auto", fontSize: 12 }}>
-              {Object.entries(result.claim).map(([key, value]) => `${key}: ${value}`).join("\n")}
-            </pre>
-            <p style={{ opacity: 0.7 }}>
-              sha256 of these fields pipe-joined in this order is the digest above. Anyone can recompute it — that is the
-              point, and it is why the chain only needs to hold 32 bytes.
-            </p>
-          </details>
-
-          <p style={{ marginTop: 18, fontSize: 12, opacity: 0.6 }}>
-            The chain recorded that an attestation exists for this wallet, at this nonce, with this digest. It did not
-            verify the Falcon signature: that happened in this tab, and the compute measurement in docs/PHASE4.md is why
-            it cannot happen on-chain today.
-          </p>
-        </section>
-      ) : null}
-
-      <p style={{ marginTop: 32, fontSize: 13, opacity: 0.6 }}>
-        Balance shown in lamports: devnet only. Program <code>{safeProgramId()}</code>.
-      </p>
-    </main>
-  );
-}
-
-function safeProgramId(): string {
-  try {
-    return programId().toBase58();
-  } catch {
-    return "not configured";
+    setResult({
+      authority: ctx.authority.toBase58(),
+      via: ctx.via,
+      nonce: ctx.nonce,
+      digest: ctx.digest,
+      lamports: ctx.amount,
+      recipient: ctx.to.toBase58(),
+      claim: ctx.claim,
+      falconSignatureBytes: ctx.signatureBytes,
+      falconKeyHash: ctx.falconKeyHash,
+      slot,
+      signature,
+      record: ctx.recordPk.toBase58(),
+      onChainDigest: decoded?.digest ?? null,
+      onChainNonce: decoded?.nonce ?? null,
+      match: decoded?.digest === ctx.digest,
+    });
+    setStatus("");
+    if (slot === null) {
+      throw new Error(`the transaction was sent but has not confirmed yet — check ${signature.slice(0, 16)}… on the explorer`);
+    }
   }
+
+  const sol = balance === null ? null : Number(balance) / 1e9;
+
+  return (
+    <div className="main-shell">
+      <div className="main-content" style={{ maxWidth: 940 }}>
+        <div className="page-heading">
+          <div>
+            <h1>Sign a spend</h1>
+            <p>
+              Ed25519 pays. Falcon-512 witnesses. The signature is checked in this tab; the digest it covers is written
+              on {CLUSTER} by the registry program.
+            </p>
+          </div>
+          <div className="heading-actions">
+            <a className="button secondary" href="/">
+              Back to the wallet
+            </a>
+          </div>
+        </div>
+
+        <div className="panel" style={{ padding: 20, marginBottom: 16 }}>
+          <div className="panel-heading" style={{ marginBottom: 14 }}>
+            <h2>1 · Who signs</h2>
+            <span className="badge purple">your key, your browser</span>
+          </div>
+
+          <div style={{ display: "flex", gap: 9, marginBottom: 16, flexWrap: "wrap" }}>
+            <button
+              className={`button ${mode === "phantom" ? "primary" : "secondary"}`}
+              onClick={() => {
+                setMode("phantom");
+                setError("");
+              }}
+            >
+              Phantom
+            </button>
+            <button
+              className={`button ${mode === "keypair" ? "primary" : "secondary"}`}
+              onClick={() => {
+                setMode("keypair");
+                setError("");
+              }}
+            >
+              Paste a keypair
+            </button>
+          </div>
+
+          {mode === "phantom" ? (
+            connected ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span className="green-dot" />
+                <strong style={{ fontSize: 12 }}>{short(connected, 8, 6)}</strong>
+                <button className="text-button" onClick={() => void copy(connected)}>
+                  {copied ? "copied" : "copy address"}
+                </button>
+                <span className="badge gray">{sol === null ? "balance unknown" : `${sol} SOL`}</span>
+                {sol === 0 && (
+                  <a className="button small secondary" href="https://faucet.solana.com/" target="_blank" rel="noreferrer">
+                    Get devnet SOL
+                  </a>
+                )}
+                <button className="text-button" onClick={() => void disconnectPhantom()}>
+                  disconnect
+                </button>
+              </div>
+            ) : (
+              <div>
+                <button className="button primary" onClick={() => void connectPhantom()} disabled={busy}>
+                  Connect Phantom
+                </button>
+                <p className="muted small" style={{ marginTop: 12, lineHeight: 1.9 }}>
+                  {hasPhantom
+                    ? "Phantom is installed in this browser."
+                    : "Phantom was not detected — install it from phantom.app, or use the keypair tab."}
+                  <br />
+                  The wallet must be on <strong>Devnet</strong>, not Phantom&apos;s Testnet Mode. Settings → Developer
+                  Settings → Change Network → Devnet.
+                </p>
+              </div>
+            )
+          ) : (
+            <div>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 600, marginBottom: 7, color: "#c9cde0" }}>
+                Keypair — JSON array or base58
+              </label>
+              <textarea
+                value={keypairText}
+                onChange={(event) => setKeypairText(event.target.value)}
+                rows={3}
+                spellCheck={false}
+                placeholder="[12,34,…] or 4vJ9JU1b…"
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  border: "1px solid #2a2e3e",
+                  background: "#0f1219",
+                  color: "#e6e9f4",
+                  fontFamily: "ui-monospace, SFMono-Regular, monospace",
+                  fontSize: 11,
+                  resize: "vertical",
+                }}
+              />
+              <div style={{ display: "flex", gap: 9, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <button className="button secondary" onClick={generateThrowaway}>
+                  Generate a throwaway wallet
+                </button>
+                <span className="muted small">
+                  The key stays in this tab. Treat anything you paste as exposed — a throwaway is safest.
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="panel" style={{ padding: 20, marginBottom: 16 }}>
+          <div className="panel-heading" style={{ marginBottom: 14 }}>
+            <h2>2 · What it pays</h2>
+            <span className="badge gray">{CLUSTER}</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr)", gap: 12 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 600, marginBottom: 7, color: "#c9cde0" }}>
+                Recipient — blank pays yourself
+              </label>
+              <input
+                value={recipient}
+                onChange={(event) => setRecipient(event.target.value)}
+                placeholder="a devnet address"
+                spellCheck={false}
+                style={{
+                  width: "100%",
+                  height: 38,
+                  padding: "0 12px",
+                  borderRadius: 8,
+                  border: "1px solid #2a2e3e",
+                  background: "#0f1219",
+                  color: "#e6e9f4",
+                  fontFamily: "ui-monospace, SFMono-Regular, monospace",
+                  fontSize: 11,
+                }}
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 600, marginBottom: 7, color: "#c9cde0" }}>
+                Lamports
+              </label>
+              <input
+                value={lamports}
+                onChange={(event) => setLamports(event.target.value)}
+                inputMode="numeric"
+                style={{
+                  width: "100%",
+                  height: 38,
+                  padding: "0 12px",
+                  borderRadius: 8,
+                  border: "1px solid #2a2e3e",
+                  background: "#0f1219",
+                  color: "#e6e9f4",
+                  fontSize: 11,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="panel" style={{ padding: 20 }}>
+          <div className="panel-heading" style={{ marginBottom: 14 }}>
+            <h2>3 · Sign, send, read it back</h2>
+            <span className="badge purple">1 transfer + 1 record_attestation</span>
+          </div>
+
+          <button className="button primary" onClick={() => void send()} disabled={busy || (mode === "phantom" && !connected)}>
+            {busy ? "working…" : mode === "phantom" ? "Sign with Phantom" : "Sign and send"}
+          </button>
+          {mode === "phantom" && !connected && (
+            <span className="muted small" style={{ marginLeft: 10 }}>
+              connect first
+            </span>
+          )}
+          {status && (
+            <p className="muted small" style={{ marginTop: 12 }}>
+              <span className="loading-dot" style={{ marginRight: 7 }} />
+              {status}
+            </p>
+          )}
+          {error && (
+            <pre
+              style={{
+                marginTop: 14,
+                padding: 12,
+                borderRadius: 8,
+                background: "#1b1218",
+                border: "1px solid #4a2530",
+                color: "#ffb3c0",
+                fontSize: 11,
+                lineHeight: 1.75,
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+              }}
+            >
+              {error}
+            </pre>
+          )}
+
+          {result && (
+            <div style={{ marginTop: 18 }}>
+              <div style={{ display: "flex", gap: 9, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
+                <span className={`badge ${result.match ? "green" : "amber"}`}>
+                  <i />
+                  {result.match ? "the record on-chain holds this digest" : "record read back does not match"}
+                </span>
+                {result.slot !== null && <span className="badge gray">slot {result.slot}</span>}
+                <span className="badge gray">signed by {result.via}</span>
+              </div>
+
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                <tbody>
+                  {[
+                    ["transaction", result.signature],
+                    ["record account", result.record],
+                    ["signer", result.authority],
+                    ["recipient", result.recipient],
+                    ["lamports", String(result.lamports)],
+                    ["claim digest", result.digest],
+                    ["digest on chain", result.onChainDigest ?? "—"],
+                    ["nonce", `signed ${result.nonce}, on chain ${result.onChainNonce ?? "—"}`],
+                    ["Falcon key hash", result.falconKeyHash],
+                    ["Falcon signature", `${result.falconSignatureBytes} bytes, verified in this tab`],
+                    ["claim canonical bytes", `${claimBytes(result.claim).length} bytes`],
+                  ].map(([label, value]) => (
+                    <tr key={label}>
+                      <td style={{ padding: "7px 12px 7px 0", color: "#858a9f", whiteSpace: "nowrap", verticalAlign: "top" }}>
+                        {label}
+                      </td>
+                      <td
+                        style={{
+                          padding: "7px 0",
+                          fontFamily: "ui-monospace, SFMono-Regular, monospace",
+                          wordBreak: "break-all",
+                          color: "#dfe3f0",
+                        }}
+                      >
+                        {value}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div style={{ display: "flex", gap: 9, marginTop: 14, flexWrap: "wrap" }}>
+                <a
+                  className="button secondary small"
+                  href={`https://explorer.solana.com/tx/${result.signature}?cluster=${CLUSTER}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  transaction on the explorer
+                </a>
+                <a
+                  className="button secondary small"
+                  href={`https://explorer.solana.com/address/${result.record}?cluster=${CLUSTER}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  record account
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <p className="muted small" style={{ marginTop: 18, lineHeight: 1.9 }}>
+          The registry program is <code>{programId().toBase58()}</code> on {CLUSTER}. The chain stores the digest and
+          your Falcon public key hash — it does not, and cannot, verify the Falcon signature itself. That verification
+          happens here, before the transaction is sent.
+        </p>
+      </div>
+    </div>
+  );
 }

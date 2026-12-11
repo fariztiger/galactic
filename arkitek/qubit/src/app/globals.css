@@ -43,3 +43,7 @@
 .ecosystem-links a:hover{color:#d9c6ff}
 .ecosystem-baseline{display:flex;justify-content:space-between;gap:12px;margin-top:16px;font-size:9.5px;color:#666e84}
 @media(max-width:1250px){.ecosystem-grid{grid-template-columns:1fr}}
+
+/* Signing page entry points */
+.sidebar-sign{display:flex;align-items:center;gap:6px;margin-top:12px;padding:8px 10px;border:1px solid #3a2d53;border-radius:7px;background:#1a1526;color:#c9adff;font-size:9.5px;font-weight:550;transition:all .18s}
+.sidebar-sign:hover{background:#241a35;border-color:#553f7d;color:#e2d2ff}
