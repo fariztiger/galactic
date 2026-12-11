@@ -59,6 +59,20 @@ describe('cli', () => {
     assert.match(stdout, /hash-based backup/);
   });
 
+  it('survives a closed pipe (the `| head` case)', async () => {
+    const result = await new Promise((resolve) => {
+      execFile(
+        'sh',
+        ['-c', `${JSON.stringify(process.execPath)} ${JSON.stringify(cli)} size | head -5`],
+        { timeout: 60_000 },
+        (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr }),
+      );
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Transaction footprint/);
+    assert.ok(!/EPIPE/.test(result.stderr), `EPIPE leaked: ${result.stderr}`);
+  });
+
   it('exits non-zero on an unknown command', async () => {
     const { code, stdout } = await run(['frobnicate']);
     assert.equal(code, 1);

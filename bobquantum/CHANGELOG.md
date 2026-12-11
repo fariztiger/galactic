@@ -9,6 +9,11 @@ The alpha that turns a signature wrapper into a toolkit. Backwards compatible at
 - **`amount` coercion in bonded intents.** `normalizeIntent` tested `amount` with a regex only, so `/^[0-9]+$/` coerced the number `1000` to `"1000"` and accepted it. Two callers could construct what they believed was the same intent and produce different bytes. The check is now a `typeof` guard before the regex, and `decodeIntent` re-validates everything it reads.
 - `decodeAccount` now rejects scheme code 0 (Ed25519) instead of accepting a slot the program could never have written; the commitment check runs on every slot.
 - Instruction decoders reject trailing bytes rather than ignoring them.
+- **CLI crashed on a closed pipe.** `bobquantum size | head` raised an unhandled
+  `EPIPE`, printed a stack trace and exited 1 — the normal way to read a CLI's
+  output looked like a broken tool. Now exits 0, with a regression test.
+- `publishConfig.tag` does not do what it looks like it does (npm 10 ignores it),
+  so the tag is passed explicitly by the `publish:alpha` script instead.
 
 ### Added
 
@@ -21,7 +26,9 @@ The alpha that turns a signature wrapper into a toolkit. Backwards compatible at
 - Readiness scanning: coverage scoring 0–3 by hardness family, fleet reports, deduplicated remediation plans, and a stress test that withdraws each scheme in turn.
 - `RecoverySimulator`: an in-memory program enforcing the same rules, for testing wallets before the native program exists.
 - CLI: `schemes`, `size`, `keygen`, `drill`, `scan`, `stress`.
-- 140 tests, including the numeric-`amount` regression, account commitment tampering, and three attacks that must fail.
+- `bobquantum/intent` subpath, so bonded intents can be imported without the
+  scheme providers.
+- 141 tests, including the numeric-`amount` regression, account commitment tampering, and three attacks that must fail.
 
 ### Changed
 

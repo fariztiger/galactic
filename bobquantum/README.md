@@ -5,10 +5,13 @@
 Seven PQ signature parameter sets behind one interface, the wire format for a recovery-key account, the recovery rule set as executable checks, transaction-size budgets against the real 1,232 / 4,096-byte ceilings, a readiness scanner that tells you which of your accounts would survive an Ed25519 withdrawal, and an in-memory program so you can test all of it today.
 
 ```bash
+# not on npm yet — install from the repository
 git clone https://github.com/fariztiger/galactic
 cd galactic/bobquantum && npm install && npm run build
-npx bobquantum drill falcon-512          # not on npm yet
+npx bobquantum drill falcon-512
 ```
+
+When it is published it will live under the **`alpha`** tag (`npm i bobquantum@alpha`), never on `latest` before 1.0 — a prerelease on `latest` is how a security-adjacent package ends up installed by people who did not choose it. The package is **ESM-only**; there is no CommonJS build.
 
 > **Status: alpha, unaudited, not a security boundary.** Solana's native recovery-key program is targeted for Q1 2027 and does not exist yet. This package implements the *client and rule* half. No cryptography is implemented here — every signature comes from [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum).
 
@@ -249,7 +252,7 @@ Scheme codes and account layout are shared with the Lifeline reference app (sche
 
 ```bash
 npm install
-npm test          # build + 140 tests
+npm test          # build + 141 tests
 npm run examples  # three runnable scripts
 npm run pack:check
 ```
