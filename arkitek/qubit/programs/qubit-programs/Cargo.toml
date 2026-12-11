@@ -11,11 +11,11 @@ crate-type = ["cdylib", "lib"]
 name = "qubit_programs"
 
 [dependencies]
-solana-program = "2.1"
+solana-program = "3"
 
 [dev-dependencies]
-solana-program-test = "2.1"
-solana-sdk = "2.1"
+solana-program-test = "3"
+solana-sdk = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 [profile.release]

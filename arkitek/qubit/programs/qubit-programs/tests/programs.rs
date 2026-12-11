@@ -10,7 +10,6 @@ use solana_sdk::{
     instruction::{AccountMeta, Instruction},
     pubkey::Pubkey,
     signature::{Keypair, Signer},
-    system_program,
     transaction::Transaction,
 };
 
@@ -25,7 +24,7 @@ fn record_ix(program_id: &Pubkey, record: &Pubkey, authority: &Pubkey, digest: [
         accounts: vec![
             AccountMeta::new(*record, false),
             AccountMeta::new(*authority, true),
-            AccountMeta::new_readonly(system_program::id(), false),
+            AccountMeta::new_readonly(Pubkey::default(), false) // system program,
         ],
         data,
     }
