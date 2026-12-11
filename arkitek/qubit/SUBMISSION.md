@@ -1,0 +1,65 @@
+# QuBit — submission notes
+
+**What it is.** A Solana wallet where every spend is signed twice: Ed25519 for the transfer itself, and a Falcon-512
+post-quantum attestation over the canonical claim, verified by the server before it will submit anything. The
+attestation digest is then anchored on-chain and re-read back, so the record is not just the app's word for it.
+
+**What is real, and what is not.** This matters more than the feature list, so it is first:
+
+| Component | State |
+| --- | --- |
+| Wallet keys, BIP-39 derivation, devnet transfers | Real. Real keypairs, real devnet transactions. |
+| Falcon-512 sign + verify before relay | Real, in-process, using `@noble/post-quantum`. |
+| Attestation anchored on-chain | Real: an SPL Memo `qubit:v1:<digest>` rides with every spend, and the UI re-reads it through `getTransaction`. |
+| Attestation registry program | Real Solana program, built and exercised in CI on a `solana-test-validator` (see below). **Not deployed to any public cluster yet.** |
+| The chain verifying the *post-quantum signature* | **Not implemented, on purpose.** Measured, not hand-waved: see the compute numbers below. |
+| Lifeline (offline relay) | A footer sub-utility, not a second product. |
+
+**The measurement that decides the hard part.** A 512-point NTT — the core of Falcon-512 verification — costs
+**255,029 CU** on SBF with a deliberately naive `u64 % q` reduction, against a 200,000 CU per-instruction ceiling.
+Forward plus inverse in one instruction cost 510,058 CU. Run
+[48855913545](https://github.com/fariztiger/galactic/actions/runs/48855913545). So a full on-chain Falcon-512
+verifier — several transforms plus SHAKE-256 hash-to-point plus norm checks — does not fit today, and pretending
+otherwise would be the one thing worth failing this on. The registry instructions themselves are cheap: 6,097 CU to
+record, 3,546 CU to consume.
+
+**The on-chain half, concretely.** `programs/qubit-programs` is an Anchor-free Solana program:
+
+- `record_attestation` — writes a 128-byte record at `["qubit", authority]` PDA: magic, authority, sha256 of the
+  post-quantum key, digest, strictly increasing nonce, scheme byte, consumed flag.
+- `consume` — marks a digest used, once. Re-derives the PDA from the stored authority, so a look-alike account cannot
+  stand in for a real attestation; rejects replays and mismatched digests.
+- `bench_ntt` — the instrument behind the number above. It stays in because it is how you would check whether the
+  verdict changes after an arithmetic rewrite.
+
+All of it is exercised end-to-end over JSON-RPC in CI: the attestation lands and is re-read, a repeated and a skipped
+nonce are both rejected by the runtime, a mismatched digest is rejected, consumption happens once and a replay is
+refused. `PASS`/`FAIL` lines and the compute numbers are published to the `ci/qubit-programs` branch by the workflow,
+because the environment this was written in has no Solana toolchain of its own.
+
+**Honest notes on the environment.** The program is built by GitHub Actions, not locally — there is no Rust or Solana
+toolchain in the authoring environment and no route to devnet from it. That is why the workflow, its logs and the
+results branch are part of the submission rather than a footnote. `solana-program-test` was abandoned for these tests
+after a hello-world program failed identically under it: the crate and the CLI ship on separate schedules, and a
+mismatched pair writes the program into its account and then refuses to execute it. The test-validator path has no
+such gap.
+
+**Run it.**
+
+```bash
+cd arkitek/qubit
+npm install
+cp .env.example .env.local     # then put a real VAULT_KEY in it
+npm run dev
+```
+
+Without `VAULT_KEY` the app falls back to a development key and says so in the UI; that fallback is refused when
+`NODE_ENV=production` unless `ALLOW_DEV_VAULT_KEY=true`.
+
+**Where to look.**
+
+- `docs/PHASE4.md` — the on-chain reasoning, the measurement, and what it rules out.
+- `programs/qubit-programs/src/lib.rs` — registry plus benchmark, account layout documented in the file.
+- `programs/qubit-programs/src/ntt.rs` — the transform, with the reduction choice explained.
+- `programs/harness/qubit-check.mjs` — the end-to-end checks, readable as the spec of what the program guarantees.
+- `src/lib/pq.ts`, `src/lib/chain.ts`, `src/lib/store.ts` — signing, anchoring, verification.
