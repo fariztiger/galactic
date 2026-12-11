@@ -1,0 +1,6 @@
+commit: 51a8c27424b8d1f5b12f273f03849638bd838829
+run:    https://github.com/fariztiger/galactic/actions/runs/48901547240
+---
+Mounting path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
+Workspace path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
+Error: Ambiguous solana-program versions in qubit-programs's dependency tree (3.0.0, 4.1.0); set [workspace.metadata.cli] solana = "x.y.z" or pass --base-image
