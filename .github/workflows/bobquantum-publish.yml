@@ -1,11 +1,11 @@
 name: Publish bobquantum
 
 # Two ways in, both deliberate:
-#   - push a `bobquantum-v*` tag   → publishes that version under the `alpha` tag
-#   - run this workflow manually   → publishes the version in package.json, tag of your choice
+#   - push a `v*` tag          → publishes that version under the `alpha` tag
+#   - run this workflow by hand → publishes the version in package.json, tag of your choice
 #
 # It never publishes on a branch push, never puts a prerelease on `latest`, and
-# never publishes without a green test suite. See bobquantum/docs/PUBLISHING.md.
+# never publishes without a green test suite. See docs/PUBLISHING.md.
 
 on:
   workflow_dispatch:
@@ -21,23 +21,20 @@ on:
         default: false
   push:
     tags:
-      - "bobquantum-v*"
+      - "v*"
 
 permissions:
   contents: read
   id-token: write # provenance attestation
 
 concurrency:
-  group: bobquantum-publish
+  group: publish
   cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: bobquantum
 
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +44,6 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
           cache: npm
-          cache-dependency-path: bobquantum/package-lock.json
 
       # Node 22 ships npm 10, which predates trusted publishing and provenance
       # refinements. Newer npm is safe here and makes the OIDC path possible.
@@ -64,7 +60,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           version="$(node -p "require('./package.json').version")"
-          tag_version="${GITHUB_REF_NAME#bobquantum-v}"
+          tag_version="${GITHUB_REF_NAME#v}"
           if [ "$version" != "$tag_version" ]; then
             echo "::error::git tag $tag_version does not match package.json $version"
             exit 1
@@ -96,12 +92,11 @@ jobs:
 
       # Trusted publishing (no long-lived token) is configured on npmjs.com after
       # the first manual publish: package → Settings → Trusted publisher →
-      # GitHub Actions, repository fariztiger/galactic, this workflow file.
-      # Once enabled, delete NPM_TOKEN above and this step publishes on OIDC alone.
+      # GitHub Actions, repository The-Sovereign-Protocol/bobquantum, this
+      # workflow file. Once enabled, delete NPM_TOKEN above.
 
       - name: Verify what landed
         if: ${{ !inputs.dry_run }}
-        working-directory: .
         run: |
           sleep 5
           npm view bobquantum dist-tags

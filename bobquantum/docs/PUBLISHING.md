@@ -10,7 +10,7 @@ Exact commands, in order, for the first publish and for every release after it. 
 
 - Node **22+**, npm **10+** (`node -v && npm -v`)
 - An npm account with **2FA enabled** — required to publish a public package
-- Push access to `The-Sovereign-Protocol/projeksesat` (the `repository` field points there)
+- Push access to `The-Sovereign-Protocol/bobquantum` (the `repository` field points there)
 
 ## 1. Confirm the name is still free
 
@@ -103,12 +103,12 @@ Expected: `7 schemes`, a `897`-byte Falcon public key, a footprint table, and `a
 ## 7. Tag the release in git
 
 ```bash
-cd ..                      # repository root of The-Sovereign-Protocol/projeksesat
-git tag -a bobquantum-v0.2.0-alpha.1 -m "bobquantum 0.2.0-alpha.1"
-git push origin bobquantum-v0.2.0-alpha.1
+# the package is the repository root, so this is the same directory
+git tag -a v0.2.0-alpha.1 -m "bobquantum 0.2.0-alpha.1"
+git push origin v0.2.0-alpha.1
 ```
 
-The workflow file must sit at the hosting repository's root — `.github/workflows/bobquantum-publish.yml` — because GitHub only runs workflows from there. It already targets `working-directory: bobquantum`.
+The workflow file sits at `.github/workflows/bobquantum-publish.yml` in the repository root, and assumes the package is the root — no `working-directory` to keep in sync.
 
 The tag is what the CI workflow (`.github/workflows/bobquantum-publish.yml`) listens for, and what the provenance attestation points at.
 
@@ -135,7 +135,7 @@ npm version 0.2.0-alpha.3 --no-git-tag-version
 $EDITOR CHANGELOG.md
 # 3. commit, tag, push
 git commit -am "bobquantum 0.2.0-alpha.3"
-git tag -a bobquantum-v0.2.0-alpha.3 -m "bobquantum 0.2.0-alpha.3"
+git tag -a v0.2.0-alpha.3 -m "bobquantum 0.2.0-alpha.3"
 git push origin main --follow-tags
 # 4. publish (or let CI do it from the tag)
 npm run publish:alpha
@@ -160,11 +160,11 @@ One-time setup:
 2. In GitHub → **Settings → Secrets and variables → Actions** → new secret `NPM_TOKEN`.
 3. GitHub → **Actions → Publish bobquantum → Run workflow** → choose `alpha`.
 
-After the first publish you can drop the token entirely with **Trusted Publishing**: npmjs.com → package → *Settings → Trusted publisher* → GitHub Actions, repository `The-Sovereign-Protocol/projeksesat`, workflow `bobquantum-publish.yml`. Then delete `NPM_TOKEN` and the workflow publishes on OIDC alone (it upgrades the npm CLI for this — Node 22 ships npm 10, which predates trusted publishing).
+After the first publish you can drop the token entirely with **Trusted Publishing**: npmjs.com → package → *Settings → Trusted publisher* → GitHub Actions, repository `The-Sovereign-Protocol/bobquantum`, workflow `bobquantum-publish.yml`. Then delete `NPM_TOKEN` and the workflow publishes on OIDC alone (it upgrades the npm CLI for this — Node 22 ships npm 10, which predates trusted publishing).
 
 The workflow refuses to:
 
-- publish a version that does not match a `bobquantum-v*` tag,
+- publish a version that does not match a `v*` tag,
 - put a prerelease on `latest`,
 - publish if the test suite fails.
 
