@@ -5,7 +5,7 @@
 
 use qubit_programs::ntt::{powmod, Q};
 use qubit_programs::{record_address, RECORD_LEN, TAG_BENCH, TAG_CONSUME, TAG_RECORD};
-use solana_program_test::{processor, ProgramTest};
+use solana_program_test::ProgramTest;
 use solana_sdk::{
     instruction::{AccountMeta, Instruction},
     pubkey::Pubkey,
@@ -44,11 +44,10 @@ fn consume_ix(program_id: &Pubkey, record: &Pubkey, payer: &Pubkey, digest: [u8;
 #[tokio::test]
 async fn attestation_is_recorded_once_and_consumed_once() {
     let program_id = Pubkey::new_unique();
-    let program_test = ProgramTest::new(
-        "qubit_programs",
-        program_id,
-        processor!(qubit_programs::process_instruction),
-    );
+    let mut program_test = ProgramTest::default();
+    // None = load the SBF binary cargo-test-sbf just built, so the program runs
+    // in the VM and the compute-unit figures are real.
+    program_test.add_program("qubit_programs", program_id, None);
     let (banks_client, payer, recent_blockhash) = program_test.start().await;
 
     let authority = Keypair::new();
@@ -132,11 +131,8 @@ async fn attestation_is_recorded_once_and_consumed_once() {
 #[tokio::test]
 async fn measure_ntt_compute_units() {
     let program_id = Pubkey::new_unique();
-    let mut program_test = ProgramTest::new(
-        "qubit_programs",
-        program_id,
-        processor!(qubit_programs::process_instruction),
-    );
+    let mut program_test = ProgramTest::default();
+    program_test.add_program("qubit_programs", program_id, None);
     // A v1 transaction may spend up to 1.4M CU; give the simulation headroom so
     // a failure here means "too expensive", not "budget misconfigured".
     program_test.set_compute_max_units(1_400_000);
