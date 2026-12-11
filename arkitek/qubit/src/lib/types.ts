@@ -34,6 +34,8 @@ export interface TransactionDto {
   chainSlot: number | null;
   pqScheme: SchemeId;
   pqSignature: string;
+  /** sha256 of the canonical claim, anchored in a memo instruction. */
+  anchorDigest: string | null;
   attestationValid: boolean;
   claim: { domain: string; issuedAt: string; nonce: string };
   error: string | null;

@@ -15,6 +15,7 @@ import { fromBase64, toBase64 } from "./bytes";
 import {
   RpcUnavailable,
   addressExplorerUrl,
+  readAnchor,
   balanceOf,
   chainStatus,
   explorerUrl,
@@ -22,6 +23,7 @@ import {
   sendSol,
 } from "./chain";
 import { attestSpend, createWalletMaterial, verifyAttestation } from "./keys";
+import { anchorMemo, claimDigest } from "./pq";
 import { DOMAINS, type SchemeId } from "./pq";
 import { open, seal, tokenHash, vaultKeySource } from "./vault";
 import type { ChainInfo, TransactionDto, WalletDto } from "./types";
@@ -172,6 +174,7 @@ export async function spend(input: SpendInput) {
       status: "pending",
       pqScheme: scheme,
       pqSignature: attestation.signature,
+      anchorDigest: claimDigest(claim),
       claim,
     })
     .returning();
@@ -193,7 +196,14 @@ export async function submit(transactionId: string, userId: string) {
   if (!wallet) throw new Error("Wallet not found.");
 
   try {
-    const result = await sendSol({ seed: fromBase64(open(wallet.edSeedSealed)), to: row.recipient, lamports: row.lamports });
+    const result = await sendSol({
+      seed: fromBase64(open(wallet.edSeedSealed)),
+      to: row.recipient,
+      lamports: row.lamports,
+      // Anchoring the digest on-chain is what makes the attestation checkable
+      // by anyone, without trusting this database.
+      memo: row.anchorDigest ? anchorMemo(row.anchorDigest) : undefined,
+    });
     const [updated] = await db
       .update(transactions)
       .set({ status: "confirmed", chainSignature: result.signature, chainSlot: result.slot ?? null, confirmedAt: new Date(), error: null })
@@ -224,6 +234,42 @@ export async function airdrop(userId: string, walletId: string, sol = 1) {
     if (error instanceof RpcUnavailable) throw new Error(`Faucet unreachable: ${error.message}`);
     throw error;
   }
+}
+
+export interface AnchorCheck {
+  onChain: boolean;
+  match: boolean;
+  memo: string | null;
+  expected: string | null;
+  slot: number | null;
+  error: string | null;
+}
+
+/**
+ * Ask the cluster what it recorded, and compare it with the digest we hold.
+ * "Anchored" is only true if both sides agree.
+ */
+export async function verifyAnchor(userId: string, transactionId: string): Promise<AnchorCheck> {
+  await ready();
+  const [row] = await db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
+    .limit(1);
+  if (!row) throw new Error("Transaction not found.");
+  const expected = row.anchorDigest ? anchorMemo(row.anchorDigest) : null;
+  if (!row.chainSignature) {
+    return { onChain: false, match: false, memo: null, expected, slot: null, error: "not submitted yet" };
+  }
+  const anchor = await readAnchor(row.chainSignature);
+  return {
+    onChain: anchor.found,
+    match: Boolean(expected && anchor.memo === expected),
+    memo: anchor.memo,
+    expected,
+    slot: anchor.slot,
+    error: anchor.error,
+  };
 }
 
 export async function getChain(): Promise<ChainInfo> {
@@ -266,6 +312,7 @@ async function serializeTransactions(
       chainSlot: row.chainSlot,
       pqScheme: row.pqScheme as SchemeId,
       pqSignature: row.pqSignature,
+      anchorDigest: row.anchorDigest,
       attestationValid: valid,
       claim: { domain: row.claim.domain, issuedAt: row.claim.issuedAt, nonce: row.claim.nonce },
       error: row.error,

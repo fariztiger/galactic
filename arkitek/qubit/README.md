@@ -49,6 +49,8 @@ First load creates a guest workspace automatically, so there is nothing to sign 
    signature (linked to Explorer) and the Falcon-512 attestation.
 4. **Attestation tab** — sign an arbitrary message with real Falcon-512 and watch the server verify it, plus a table of
    what each scheme costs a transaction.
+5. **Anchor check** — on any confirmed row, press `check`: the app fetches the transaction from the RPC and compares the
+   memo it finds with the digest it stored. `anchored` means both sides agree.
 
 ---
 
@@ -61,6 +63,7 @@ Being precise about this is the whole point of the project.
 | Address derivation | BIP-39 → SLIP-0010 Ed25519 → base58, Solana's default path, checked against `@noble/curves` |
 | Post-quantum keys | Falcon-512 and ML-DSA-44 from `@noble/post-quantum` (FIPS 204 final / FN-DSA draft) |
 | Attestations | Signed over canonical bytes, verified server-side before submission, re-verified on every page load |
+| On-chain anchor | `sha256` of the attested claim rides in an SPL Memo on the transfer itself, and the app reads it back from the cluster before calling it anchored ([docs/PHASE4.md](docs/PHASE4.md)) |
 | Transactions | Built with `@solana/web3.js`, signed with the wallet's seed, submitted and confirmed (polling, no WebSockets) |
 | Balances | Read from the RPC on every load — never from a database column |
 | Secret storage | AES-256-GCM, per-value IV, auth tag, key from `VAULT_KEY` |
@@ -69,7 +72,7 @@ Being precise about this is the whole point of the project.
 | Not real (yet) | Honest description |
 | --- | --- |
 | Custody | This is a **custodial demo**: the server holds sealed keys so the demo can sign for you. A real wallet keeps them on the device. |
-| On-chain PQ verification | Falcon-512 cannot be verified by the Solana runtime today, so the attestation is off-chain. Making it on-chain is Phase 4. |
+| On-chain PQ verification | The cluster records the digest, it does not check the Falcon signature — there is no post-quantum precompile. Rungs 4b/4c are designed and measured in [docs/PHASE4.md](docs/PHASE4.md). |
 | Multisig / co-signers | Not in this build. The counter-based approval in the archives was removed rather than carried forward. |
 | Durability | PGlite persists to `.pglite` locally; on a serverless host that directory is ephemeral. Swap to Neon/Supabase (`drizzle-orm/node-postgres`) and the schema is unchanged. |
 | Accounts | Guest workspaces only. Real sign-up, e-mail verification, rate limits: not here yet. |
@@ -109,7 +112,7 @@ arithmetic for all four schemes; the numbers come from the modules `bobquantum` 
 ## Tests
 
 ```bash
-npm test        # 20 tests, node:test via tsx
+npm test        # 27 tests, node:test via tsx
 npm run typecheck
 ```
 
@@ -131,11 +134,21 @@ single wallet key.
 Both archives are untouched. This app is that second version taken the rest of the way: keys derived from phrases, a real
 Falcon-512 witness, real devnet transactions, no fabricated key material anywhere.
 
+## Utilities
+
+The footer surfaces the rest of the toolkit, because they are the same argument from different angles:
+
+- **Lifeline** — pre-registering quantum-safe recovery keys against a Solana account, so an account is not defenceless
+  when Ed25519 is withdrawn. Same track as QuBit. [Live demo](https://lifeline-pq.vercel.app)
+- **bobquantum** — the readiness SDK and size arithmetic behind the Attestation tab's footprint table.
+
 ## Roadmap
 
 - **Phase 3** — real co-signers (each with their own key pair) or Squads, replacing the deleted approval counter.
-- **Phase 4** — on-chain verification: a Falcon-512 verifier program, or a Squads-style account whose authority is the
-  attested spend. Measure the compute-unit cost before promising it.
+- **Phase 4a — done.** Attestation digests anchored in memo instructions and verified back from the cluster.
+- **Phase 4b** — a registry program that enforces "attested first, consumed once" instead of merely recording it.
+- **Phase 4c** — a Falcon-512 verifier program. Blocked on one measurement: the CU cost of a 512-point NTT inside SBF.
+  The measurement plan and the fallback story are in [docs/PHASE4.md](docs/PHASE4.md).
 - **Phase 5** — non-custodial: move keys into the browser (WebCrypto + IndexedDB), keep the server as a policy engine.
 - Hardening: production Postgres, rate limiting, e-mail verification, CSRF tokens, audit log of every attestation.
 

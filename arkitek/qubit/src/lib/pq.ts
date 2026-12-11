@@ -7,6 +7,7 @@
  * use them without pulling a curve library into the browser bundle.
  */
 
+import { createHash } from "node:crypto";
 import { falcon512 } from "@noble/post-quantum/falcon.js";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import type { SchemeId, SpendClaim } from "./footprint";
@@ -84,4 +85,21 @@ export function claimBytes(claim: SpendClaim): Uint8Array {
       claim.issuedAt,
     ].join("|"),
   );
+}
+
+/**
+ * Digest of a claim, for anchoring on-chain.
+ *
+ * A 32-byte hash is all that fits comfortably in a memo instruction, and it is
+ * enough: the full Falcon signature stays off-chain, and the chain carries a
+ * timestamped commitment to exactly those bytes. Change one character of the
+ * claim and the anchor no longer matches.
+ */
+export function claimDigest(claim: SpendClaim): string {
+  return createHash("sha256").update(Buffer.from(claimBytes(claim))).digest("hex");
+}
+
+/** The memo an anchored spend carries: versioned prefix + digest. */
+export function anchorMemo(digest: string): string {
+  return `qubit:v1:${digest}`;
 }

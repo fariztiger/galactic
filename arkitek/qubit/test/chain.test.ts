@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { Transaction } from "@solana/web3.js";
 import { base58Encode, base58Decode } from "../src/lib/bytes";
 import { authorityFromMnemonic } from "../src/lib/keys";
+import { anchorMemo, claimDigest, DOMAINS, type SpendClaim } from "../src/lib/pq";
 
 const PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
 const { address: senderAddress, seed } = authorityFromMnemonic(PHRASE);
@@ -24,6 +25,16 @@ const SIGNATURE_BYTES = new Uint8Array(64).fill(3);
 const SIGNATURE = base58Encode(SIGNATURE_BYTES);
 
 const submissions: string[] = [];
+const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+const ANCHORED_DIGEST = claimDigest({
+  domain: DOMAINS.spend,
+  cluster: "devnet",
+  wallet: "7xKp9jWnR4tV2mLs8hFqB6eYdA3cUz5NwG1kHf3f9A",
+  recipient: "8vRm4tNz7qW2kJ6fBa9xDc3hL5pY1sGu0eTi8nF4w2A",
+  lamports: 2_500_000,
+  nonce: "9f1d0c4e-0000-4000-8000-00000000000a",
+  issuedAt: "2026-12-11T09:00:00.000Z",
+} as SpendClaim);
 
 async function startStub() {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -46,6 +57,16 @@ async function startStub() {
           return reply({ "solana-core": "1.18.0", "feature-set": 1 });
         case "getBalance":
           return reply({ context: { slot: 4000 }, value: 1_000_000_000 });
+        case "getTransaction":
+          return reply({
+            slot: 4001,
+            meta: { err: null, logMessages: [`Program log: Memo (len ${anchorMemo(ANCHORED_DIGEST).length}): "${anchorMemo(ANCHORED_DIGEST)}"`] },
+            transaction: {
+              message: {
+                instructions: [{ programId: MEMO, program: "spl-memo", parsed: anchorMemo(ANCHORED_DIGEST) }],
+              },
+            },
+          });
         case "sendTransaction": {
           const [wire] = call.params as [string, unknown];
           submissions.push(wire);
@@ -95,10 +116,11 @@ test("chain client", async (t) => {
     assert.equal(result.signature, SIGNATURE);
     assert.match(result.explorerUrl, /explorer\.solana\.com\/tx\//);
 
-    assert.equal(submissions.length, 1);
+    assert.ok(submissions.length >= 1);
+    // The first submission carries only the transfer: no memo unless asked for.
     const wire = Transaction.from(Buffer.from(submissions[0], "base64"));
-    assert.equal(wire.feePayer?.toBase58(), senderAddress);
     assert.equal(wire.instructions.length, 1);
+    assert.equal(wire.feePayer?.toBase58(), senderAddress);
     const instruction = wire.instructions[0];
     const data = Buffer.from(instruction.data);
     // SystemProgram.transfer: u32 kind = 2, then u64 lamports (little endian).
@@ -116,6 +138,34 @@ test("chain client", async (t) => {
 
   await t.test("refuses a non-positive amount", async () => {
     await assert.rejects(() => chain.sendSol({ seed, to: recipient, lamports: 0 }), /positive/);
+  });
+
+  await t.test("anchors the claim digest in a memo instruction", async () => {
+    const digest = claimDigest({
+      domain: DOMAINS.spend,
+      cluster: "devnet",
+      wallet: senderAddress,
+      recipient,
+      lamports: 1_000,
+      nonce: "9f1d0c4e-0000-4000-8000-00000000000b",
+      issuedAt: "2026-12-11T09:00:00.000Z",
+    });
+    const memo = anchorMemo(digest);
+    await chain.sendSol({ seed, to: recipient, lamports: 1_000, memo });
+    const wire = Transaction.from(Buffer.from(submissions[submissions.length - 1], "base64"));
+    assert.equal(wire.instructions.length, 2);
+    const memoInstruction = wire.instructions[1];
+    assert.equal(memoInstruction.programId.toBase58(), MEMO);
+    assert.equal(Buffer.from(memoInstruction.data).toString("utf8"), memo);
+    assert.match(memo, /^qubit:v1:[0-9a-f]{64}$/);
+    assert.equal(wire.verifySignatures(), true);
+  });
+
+  await t.test("reads the memo back and compares it with the digest we hold", async () => {
+    const anchor = await chain.readAnchor(SIGNATURE);
+    assert.equal(anchor.found, true);
+    assert.equal(anchor.memo, anchorMemo(ANCHORED_DIGEST));
+    assert.equal(anchor.slot, 4001);
   });
 
   await t.test("surfaces an unreachable RPC as RpcUnavailable, not a crash", async () => {
