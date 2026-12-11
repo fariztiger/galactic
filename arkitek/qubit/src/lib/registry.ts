@@ -157,7 +157,11 @@ export function recordInstruction(input: RecordInput, program = programId()): Tr
       { pubkey: input.authority, isSigner: true, isWritable: false },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
-    data,
+    // web3.js types this field as Buffer, but every serializer it has wraps it in
+    // `Buffer.from(...)` first, so a Uint8Array is fine at runtime — and it is the
+    // only shape that works in a browser. chain.test.ts builds real transactions
+    // through this path and asserts the encoded bytes.
+    data: data as unknown as Buffer,
   });
 }
 
