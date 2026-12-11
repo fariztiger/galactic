@@ -10,6 +10,10 @@
 //! *slow, obvious* implementation, so the number is an upper bound rather than a
 //! best case. An optimised verifier can only come in under it.
 
+//! Everything works on slices rather than fixed arrays: an SBF stack frame is
+//! capped at 4 KiB, and three 512-coefficient buffers is 12 KiB. A real verifier
+//! has the same constraint, so the shape here is the shape it would need.
+
 pub const N: usize = 512;
 pub const Q: u64 = 12289;
 
@@ -46,7 +50,8 @@ fn bit_reverse(mut x: usize) -> usize {
 }
 
 /// Cooley-Tukey NTT. `root` must be a primitive 2N-th root of unity mod q.
-pub fn ntt(coeffs: &mut [u64; N], root: u64) {
+pub fn ntt(coeffs: &mut [u64], root: u64) {
+    assert_eq!(coeffs.len(), N);
     for i in 0..N {
         let j = bit_reverse(i);
         if j > i {
@@ -73,7 +78,8 @@ pub fn ntt(coeffs: &mut [u64; N], root: u64) {
 
 /// Inverse transform: reverse the point order, transform with the inverse root,
 /// then scale by N^-1. Same shape as the reference implementation.
-pub fn intt(coeffs: &mut [u64; N], root: u64) {
+pub fn intt(coeffs: &mut [u64], root: u64) {
+    assert_eq!(coeffs.len(), N);
     coeffs[1..].reverse();
     ntt(coeffs, invmod(root));
     let n_inv = invmod(N as u64);
@@ -83,8 +89,8 @@ pub fn intt(coeffs: &mut [u64; N], root: u64) {
 }
 
 /// Deterministic, non-zero starting vector — no `rand` in a program.
-pub fn vector(seed: u64) -> [u64; N] {
-    let mut out = [0u64; N];
+pub fn fill_vector(out: &mut [u64], seed: u64) {
+    assert_eq!(out.len(), N);
     let mut state = seed | 1;
     for slot in out.iter_mut() {
         state = state
@@ -92,13 +98,12 @@ pub fn vector(seed: u64) -> [u64; N] {
             .wrapping_add(1442695040888963407);
         *slot = (state >> 33) % Q;
     }
-    out
 }
 
 /// Sum of coefficients mod q — a cheap fingerprint for comparing vectors in
 /// return data where shipping 512 coefficients back would cost more than the
 /// transform itself.
-pub fn checksum(coeffs: &[u64; N]) -> u64 {
+pub fn checksum(coeffs: &[u64]) -> u64 {
     let mut total = 0u64;
     for coefficient in coeffs.iter() {
         total = (total + coefficient) % Q;

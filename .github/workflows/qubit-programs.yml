@@ -61,6 +61,16 @@ jobs:
           set -o pipefail
           cargo test-sbf -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
 
+      - name: Check the program actually built
+        if: always()
+        run: |
+          ls -l target/deploy/ || true
+          if grep -q "^Error:" sbf-test.log; then
+            grep -m1 "^Error:" sbf-test.log
+            echo "::error::cargo-build-sbf reported an error (see above) — a stale .so would make every test fail to deploy"
+            exit 1
+          fi
+
       - name: Extract measurements
         if: always()
         run: |

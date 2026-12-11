@@ -15,6 +15,10 @@
 //! Nothing here verifies a Falcon signature yet. See docs/PHASE4.md: the
 //! measurement comes before the port, not after.
 
+extern crate alloc;
+
+use alloc::vec;
+use alloc::vec::Vec;
 use solana_program::{
     account_info::{next_account_info, AccountInfo},
     entrypoint,
@@ -258,11 +262,15 @@ fn bench_ntt(data: &[u8]) -> ProgramResult {
         return Err(ProgramError::InvalidInstructionData);
     }
 
-    let original = ntt::vector(0x51_b1_7);
-    let mut forward = original;
+    // Heap, not stack: SBF caps a stack frame at 4 KiB and this needs three
+    // 512-coefficient buffers (12 KiB). The program's heap is 32 KiB.
+    let mut original: Vec<u64> = vec![0u64; ntt::N];
+    ntt::fill_vector(&mut original, 0x51_b1_7);
+
+    let mut forward = original.clone();
     ntt::ntt(&mut forward, root);
 
-    let mut round_trip = forward;
+    let mut round_trip = forward.clone();
     ntt::intt(&mut round_trip, root);
 
     let round_trip_ok = round_trip == original;
