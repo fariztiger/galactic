@@ -52,7 +52,17 @@ export class RegistryUnavailable extends Error {
   }
 }
 
-const configured = (): string => process.env.QUBIT_PROGRAM_ID ?? DEPLOYED_PROGRAM_ID;
+/**
+ * Read at call time, and defensively: this module is imported by a client
+ * component, where `process.env` is a build-time shim that may not exist.
+ */
+const configured = (): string => {
+  try {
+    return (typeof process !== "undefined" ? process.env?.QUBIT_PROGRAM_ID : undefined) ?? DEPLOYED_PROGRAM_ID;
+  } catch {
+    return DEPLOYED_PROGRAM_ID;
+  }
+};
 
 export const isConfigured = (): boolean => configured().length > 0;
 

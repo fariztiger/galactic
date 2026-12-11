@@ -10,9 +10,11 @@
 import { createHash } from "node:crypto";
 import { falcon512 } from "@noble/post-quantum/falcon.js";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
+import { claimBytes } from "./footprint";
 import type { SchemeId, SpendClaim } from "./footprint";
 
 export {
+  claimBytes,
   DOMAINS,
   IMPLEMENTED,
   SCHEMES,
@@ -68,24 +70,6 @@ export function pqVerify(scheme: SchemeId, signature: Uint8Array, message: Uint8
   }
 }
 
-/**
- * Canonical bytes for an attestation: fixed field order, one separator, no JSON.
- * A signature over a JSON object whose key order drifts cannot be reproduced,
- * and an attestation you cannot reproduce is not evidence.
- */
-export function claimBytes(claim: SpendClaim): Uint8Array {
-  return new TextEncoder().encode(
-    [
-      claim.domain,
-      claim.cluster,
-      claim.wallet,
-      claim.recipient,
-      String(claim.lamports),
-      claim.nonce,
-      claim.issuedAt,
-    ].join("|"),
-  );
-}
 
 /**
  * Digest of a claim, for anchoring on-chain.

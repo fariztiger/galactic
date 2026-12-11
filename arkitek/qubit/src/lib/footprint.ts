@@ -125,3 +125,25 @@ export interface SpendClaim {
   nonce: string;
   issuedAt: string;
 }
+
+/**
+ * Canonical bytes for an attestation: fixed field order, one separator, no JSON.
+ * A signature over a JSON object whose key order drifts cannot be reproduced,
+ * and an attestation you cannot reproduce is not evidence.
+ *
+ * Lives here rather than in `pq.ts` because `pq.ts` reaches for `node:crypto`;
+ * this module is pure, so the browser can build the same bytes the server does.
+ */
+export function claimBytes(claim: SpendClaim): Uint8Array {
+  return new TextEncoder().encode(
+    [
+      claim.domain,
+      claim.cluster,
+      claim.wallet,
+      claim.recipient,
+      String(claim.lamports),
+      claim.nonce,
+      claim.issuedAt,
+    ].join("|"),
+  );
+}
