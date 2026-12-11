@@ -23,7 +23,7 @@ import {
   sendSol,
 } from "./chain";
 import { attestSpend, createWalletMaterial, verifyAttestation } from "./keys";
-import { anchorMemo, claimDigest } from "./pq";
+import { claimDigest, pqKeyHash } from "./pq";
 import { DOMAINS, type SchemeId } from "./pq";
 import { open, seal, tokenHash, vaultKeySource } from "./vault";
 import type { ChainInfo, TransactionDto, WalletDto } from "./types";
@@ -200,9 +200,13 @@ export async function submit(transactionId: string, userId: string) {
       seed: fromBase64(open(wallet.edSeedSealed)),
       to: row.recipient,
       lamports: row.lamports,
-      // Anchoring the digest on-chain is what makes the attestation checkable
-      // by anyone, without trusting this database.
-      memo: row.anchorDigest ? anchorMemo(row.anchorDigest) : undefined,
+      // Anchoring the digest in the registry program is what makes the
+      // attestation checkable by anyone, without trusting this database. The
+      // program enforces the nonce and refuses a replay; the Falcon signature
+      // itself is verified here, off-chain (see docs/PHASE4.md).
+      attestation: row.anchorDigest
+        ? { digest: row.anchorDigest, scheme: row.pqScheme, pqKeyHash: pqKeyHash(wallet.pqPublicKey) }
+        : undefined,
     });
     const [updated] = await db
       .update(transactions)
@@ -239,7 +243,8 @@ export async function airdrop(userId: string, walletId: string, sol = 1) {
 export interface AnchorCheck {
   onChain: boolean;
   match: boolean;
-  memo: string | null;
+  /** the digest read out of the registry record, 64 hex chars */
+  digest: string | null;
   expected: string | null;
   slot: number | null;
   error: string | null;
@@ -257,15 +262,17 @@ export async function verifyAnchor(userId: string, transactionId: string): Promi
     .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
     .limit(1);
   if (!row) throw new Error("Transaction not found.");
-  const expected = row.anchorDigest ? anchorMemo(row.anchorDigest) : null;
+  const expected = row.anchorDigest ?? null;
   if (!row.chainSignature) {
-    return { onChain: false, match: false, memo: null, expected, slot: null, error: "not submitted yet" };
+    return { onChain: false, match: false, digest: null, expected, slot: null, error: "not submitted yet" };
   }
   const anchor = await readAnchor(row.chainSignature);
   return {
     onChain: anchor.found,
-    match: Boolean(expected && anchor.memo === expected),
-    memo: anchor.memo,
+    // Both sides must agree: the digest we hold, and the digest the program's
+    // record actually contains.
+    match: Boolean(expected && anchor.digest === expected),
+    digest: anchor.digest,
     expected,
     slot: anchor.slot,
     error: anchor.error,

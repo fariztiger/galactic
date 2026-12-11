@@ -11,10 +11,11 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { test } from "node:test";
-import { Transaction } from "@solana/web3.js";
+import { PublicKey, Transaction } from "@solana/web3.js";
 import { base58Encode, base58Decode } from "../src/lib/bytes";
 import { authorityFromMnemonic } from "../src/lib/keys";
-import { anchorMemo, claimDigest, DOMAINS, type SpendClaim } from "../src/lib/pq";
+import { claimDigest, DOMAINS, type SpendClaim } from "../src/lib/pq";
+import { MAGIC, recordAddress } from "../src/lib/registry";
 
 const PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
 const { address: senderAddress, seed } = authorityFromMnemonic(PHRASE);
@@ -25,7 +26,25 @@ const SIGNATURE_BYTES = new Uint8Array(64).fill(3);
 const SIGNATURE = base58Encode(SIGNATURE_BYTES);
 
 const submissions: string[] = [];
-const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+/** A stand-in for the deployed registry: any valid 32-byte address will do. */
+const TEST_PROGRAM = base58Encode(new Uint8Array(32).fill(7));
+const SYSTEM = "11111111111111111111111111111111";
+const PQ_KEY_HASH = Buffer.alloc(32, 4).toString("hex");
+const RECORD_NONCE = 7;
+
+/** A 128-byte record account exactly as the program lays it out. */
+function recordData(digest: string, nonce: number): Buffer {
+  const buffer = Buffer.alloc(128);
+  buffer.write(MAGIC, 0, "utf8");
+  new PublicKey(senderAddress).toBuffer().copy(buffer, 8);
+  Buffer.from(PQ_KEY_HASH, "hex").copy(buffer, 40);
+  Buffer.from(digest, "hex").copy(buffer, 72);
+  buffer.writeBigUInt64LE(BigInt(nonce), 104);
+  buffer[112] = 1; // falcon-512
+  buffer[113] = 0; // not consumed
+  buffer[114] = 255; // bump
+  return buffer;
+}
 const ANCHORED_DIGEST = claimDigest({
   domain: DOMAINS.spend,
   cluster: "devnet",
@@ -36,7 +55,7 @@ const ANCHORED_DIGEST = claimDigest({
   issuedAt: "2026-12-11T09:00:00.000Z",
 } as SpendClaim);
 
-async function startStub() {
+async function startStub(options: { emptyRecord?: boolean } = {}) {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -60,11 +79,31 @@ async function startStub() {
         case "getTransaction":
           return reply({
             slot: 4001,
-            meta: { err: null, logMessages: [`Program log: Memo (len ${anchorMemo(ANCHORED_DIGEST).length}): "${anchorMemo(ANCHORED_DIGEST)}"`] },
+            meta: { err: null, logMessages: [`Program ${TEST_PROGRAM} invoke [1]`, "Program log: qubit: recorded"] },
             transaction: {
               message: {
-                instructions: [{ programId: MEMO, program: "spl-memo", parsed: anchorMemo(ANCHORED_DIGEST) }],
+                accountKeys: [{ pubkey: senderAddress }],
+                instructions: [
+                  {
+                    programId: TEST_PROGRAM,
+                    accounts: [recordAddress(senderAddress).toBase58(), senderAddress, SYSTEM],
+                    data: base58Encode(new Uint8Array([0])),
+                  },
+                ],
               },
+            },
+          });
+        case "getAccountInfo":
+          if (options.emptyRecord) return reply({ context: { slot: 4000 }, value: null });
+          return reply({
+            context: { slot: 4000 },
+            value: {
+              data: [recordData(ANCHORED_DIGEST, RECORD_NONCE).toString("base64"), "base64"],
+              executable: false,
+              lamports: 1_000_000,
+              owner: TEST_PROGRAM,
+              rentEpoch: 0,
+              space: 128,
             },
           });
         case "sendTransaction": {
@@ -97,6 +136,7 @@ test("chain client", async (t) => {
   process.env.SOLANA_RPC_URL = stub.url;
   process.env.SOLANA_CLUSTER = "devnet";
   process.env.SOLANA_TIMEOUT_MS = "3000";
+  process.env.QUBIT_PROGRAM_ID = TEST_PROGRAM;
   const chain = await import("../src/lib/chain");
   t.after(() => stub.server.close());
 
@@ -140,7 +180,7 @@ test("chain client", async (t) => {
     await assert.rejects(() => chain.sendSol({ seed, to: recipient, lamports: 0 }), /positive/);
   });
 
-  await t.test("anchors the claim digest in a memo instruction", async () => {
+  await t.test("anchors the claim digest in the registry program", async () => {
     const digest = claimDigest({
       domain: DOMAINS.spend,
       cluster: "devnet",
@@ -150,21 +190,62 @@ test("chain client", async (t) => {
       nonce: "9f1d0c4e-0000-4000-8000-00000000000b",
       issuedAt: "2026-12-11T09:00:00.000Z",
     });
-    const memo = anchorMemo(digest);
-    await chain.sendSol({ seed, to: recipient, lamports: 1_000, memo });
+    await chain.sendSol({ seed, to: recipient, lamports: 1_000, attestation: { digest, scheme: "falcon-512", pqKeyHash: PQ_KEY_HASH } });
     const wire = Transaction.from(Buffer.from(submissions[submissions.length - 1], "base64"));
     assert.equal(wire.instructions.length, 2);
-    const memoInstruction = wire.instructions[1];
-    assert.equal(memoInstruction.programId.toBase58(), MEMO);
-    assert.equal(Buffer.from(memoInstruction.data).toString("utf8"), memo);
-    assert.match(memo, /^qubit:v1:[0-9a-f]{64}$/);
+
+    const recordInstruction = wire.instructions[1];
+    assert.equal(recordInstruction.programId.toBase58(), TEST_PROGRAM, "the second instruction is ours, not a memo");
+    // accounts: [record PDA, authority (signer), system program]
+    assert.equal(recordInstruction.keys[0].pubkey.toBase58(), recordAddress(senderAddress).toBase58());
+    assert.equal(recordInstruction.keys[0].isWritable, true);
+    assert.equal(recordInstruction.keys[1].pubkey.toBase58(), senderAddress);
+    assert.equal(recordInstruction.keys[1].isSigner, true);
+    assert.equal(recordInstruction.keys[2].pubkey.toBase58(), SYSTEM);
+
+    // data: tag 0, digest, nonce (u64 LE), scheme, pq key hash
+    const data = Buffer.from(recordInstruction.data);
+    assert.equal(data[0], 0);
+    assert.equal(data.subarray(1, 33).toString("hex"), digest);
+    // The stub serves a record at nonce 7, so the next one must be 8: the
+    // program rejects anything else, which is what stops a replay.
+    assert.equal(Number(data.readBigUInt64LE(33)), RECORD_NONCE + 1);
+    assert.equal(data[41], 1);
+    assert.equal(data.subarray(42, 74).toString("hex"), PQ_KEY_HASH);
     assert.equal(wire.verifySignatures(), true);
   });
 
-  await t.test("reads the memo back and compares it with the digest we hold", async () => {
+  await t.test("starts a wallet that has never been anchored at nonce 1", async () => {
+    // Same path, but the record account is now absent.
+    const digest = claimDigest({
+      domain: DOMAINS.spend,
+      cluster: "devnet",
+      wallet: senderAddress,
+      recipient,
+      lamports: 2_000,
+      nonce: "9f1d0c4e-0000-4000-8000-00000000000c",
+      issuedAt: "2026-12-11T09:00:00.000Z",
+    });
+    const { server, url } = await startStub({ emptyRecord: true });
+    const previous = process.env.SOLANA_RPC_URL;
+    process.env.SOLANA_RPC_URL = url;
+    try {
+      await chain.sendSol({ seed, to: recipient, lamports: 2_000, attestation: { digest, scheme: "falcon-512", pqKeyHash: PQ_KEY_HASH } });
+      const wire = Transaction.from(Buffer.from(submissions[submissions.length - 1], "base64"));
+      assert.equal(Number(Buffer.from(wire.instructions[1].data).readBigUInt64LE(33)), 1);
+    } finally {
+      process.env.SOLANA_RPC_URL = previous;
+      server.close();
+    }
+  });
+
+  await t.test("reads the registry record back and compares it with the digest we hold", async () => {
     const anchor = await chain.readAnchor(SIGNATURE);
     assert.equal(anchor.found, true);
-    assert.equal(anchor.memo, anchorMemo(ANCHORED_DIGEST));
+    assert.equal(anchor.error, null);
+    assert.equal(anchor.digest, ANCHORED_DIGEST);
+    assert.equal(anchor.nonce, RECORD_NONCE);
+    assert.equal(anchor.authority, senderAddress);
     assert.equal(anchor.slot, 4001);
   });
 

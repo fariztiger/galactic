@@ -90,16 +90,22 @@ export function claimBytes(claim: SpendClaim): Uint8Array {
 /**
  * Digest of a claim, for anchoring on-chain.
  *
- * A 32-byte hash is all that fits comfortably in a memo instruction, and it is
- * enough: the full Falcon signature stays off-chain, and the chain carries a
- * timestamped commitment to exactly those bytes. Change one character of the
- * claim and the anchor no longer matches.
+ * A 32-byte hash is all the registry record carries, and it is enough: the full
+ * Falcon signature stays off-chain, and the chain holds a timestamped commitment
+ * to exactly those bytes. Change one character of the claim and the anchor no
+ * longer matches.
  */
 export function claimDigest(claim: SpendClaim): string {
   return createHash("sha256").update(Buffer.from(claimBytes(claim))).digest("hex");
 }
 
-/** The memo an anchored spend carries: versioned prefix + digest. */
-export function anchorMemo(digest: string): string {
-  return `qubit:v1:${digest}`;
+/**
+ * sha256 of the post-quantum public key, as hex.
+ *
+ * This is what the registry record stores: a fingerprint of the witness key, not
+ * the key itself (a Falcon-512 public key is 897 bytes and would not fit the
+ * 128-byte record), and not a verdict on the signature.
+ */
+export function pqKeyHash(publicKeyBase64: string): string {
+  return createHash("sha256").update(Buffer.from(publicKeyBase64, "base64")).digest("hex");
 }

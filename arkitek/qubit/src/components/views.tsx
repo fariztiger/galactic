@@ -148,12 +148,12 @@ export function TransactionTable({ transactions, onRetry, busy }: { transactions
       });
       const data = await response.json();
       if (!response.ok || !data.anchor) throw new Error(data.error ?? "verification failed");
-      const { match, memo, expected, error } = data.anchor as { match: boolean; memo: string | null; expected: string | null; error: string | null };
+      const { match, digest, expected, error } = data.anchor as { match: boolean; digest: string | null; expected: string | null; error: string | null };
       setAnchors((current) => ({
         ...current,
         [transaction.id]: error
           ? { state: "error", detail: error }
-          : { state: match ? "match" : "mismatch", detail: memo ?? expected ?? "" },
+          : { state: match ? "match" : "mismatch", detail: digest ?? expected ?? "" },
       }));
     } catch (error) {
       setAnchors((current) => ({
@@ -238,7 +238,7 @@ export function AnchorCell({ transaction, state, onCheck }: { transaction: Trans
   if (!transaction.chainSignature) return <span className="muted small" title="Anchored once the transaction lands">queued · {digest}…</span>;
   if (!state || state.state === "checking") {
     return (
-      <button className="text-button" onClick={onCheck} disabled={state?.state === "checking"} title="Read the memo back from the cluster">
+      <button className="text-button" onClick={onCheck} disabled={state?.state === "checking"} title="Read the record back from the registry program">
         {state?.state === "checking" ? "checking…" : `${digest}… check`}
       </button>
     );
