@@ -96,12 +96,26 @@ test("a record account decodes to the same fields the program wrote", () => {
   assert.equal(decodeRecord(new Uint8Array(foreign)), null);
 });
 
-test("an unconfigured program id fails loudly instead of sending somewhere wrong", () => {
+test("the environment overrides the built-in id, and an invalid one is refused", () => {
+  const saved = process.env.QUBIT_PROGRAM_ID;
+  try {
+    const override = Keypair.generate().publicKey.toBase58();
+    process.env.QUBIT_PROGRAM_ID = override;
+    assert.equal(programId().toBase58(), override);
+    process.env.QUBIT_PROGRAM_ID = "not base58!";
+    assert.throws(() => programId(), /not a valid Solana program id/);
+  } finally {
+    if (saved === undefined) delete process.env.QUBIT_PROGRAM_ID;
+    else process.env.QUBIT_PROGRAM_ID = saved;
+  }
+});
+
+test("the built-in id is the deployed devnet program", () => {
   const saved = process.env.QUBIT_PROGRAM_ID;
   delete process.env.QUBIT_PROGRAM_ID;
   try {
-    assert.throws(() => programId(), /not configured/);
+    assert.equal(programId().toBase58(), "1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk");
   } finally {
-    process.env.QUBIT_PROGRAM_ID = saved;
+    if (saved !== undefined) process.env.QUBIT_PROGRAM_ID = saved;
   }
 });

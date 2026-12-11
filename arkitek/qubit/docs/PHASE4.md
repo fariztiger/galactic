@@ -166,6 +166,39 @@ The benchmark stays in the program because it is the instrument that would tell 
 
 ---
 
+## Deployed on devnet
+
+```
+program id   1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+explorer     https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet
+authority    the Playground browser wallet (92QD…y39A) — it can upgrade or close the program
+binary       qubit_programs.so, 41,912 bytes, sha256 76a79b8e…08ae09f, the exact artifact CI measured
+rent         ~0.3 SOL, held by the programdata account
+```
+
+The id is a real, publicly checkable account: `getAccountInfo` returns `executable: true` for it, the loader owns it,
+and any transfer the app anchors leaves an invocation of it in the transaction and a record account behind.
+
+### How it got there (the part worth recording)
+
+Not with the IDE's Deploy button. Solana Playground compiles with `anchor-cli 1.1.2` (the Solana 3.1 generation),
+which emits sBPF **v0**, and devnet has rejected v0 since SIMD-0500 activated — every deploy failed with
+`Detected sbpf_version required by the executable which are not enabled`. Its terminal is a restricted REPL with no
+`curl`, `wget`, or `python3`, so the built binary cannot be fetched into it either, and the `setting` command exposes
+only editor, connection and wallet keys — there is no toolchain version to change.
+
+So the binary came from CI (Agave 4.5, `cargo-build-sbf --arch v3`, `Flags: 0x3`) and was uploaded from the browser
+instead: `programs/playground/client/deploy-devnet.ts` fetches it, checks its sha256 against the hash CI published,
+writes it into an upgradeable-loader buffer, and calls `DeployWithMaxDataLen`. That is `solana program deploy`,
+reimplemented against the loader's wire format — ~46 write transactions, all browser-side.
+
+Two things that cost real lamports while getting there, recorded so nobody repeats them: `DeployWithMaxDataLen` does
+not create the program account (it must already exist, 36 bytes, loader-owned, or the loader answers
+`invalid account data`), and a script that mints a fresh buffer per attempt strands ~0.29 SOL of rent on every
+failure. The shipped script is resumable for exactly that reason.
+
+---
+
 ## What is deliberately not here
 
 - No upgrade-authority ceremony, no audit claims. Phase 4c needs both before it should touch mainnet.

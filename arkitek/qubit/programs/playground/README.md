@@ -41,21 +41,52 @@ If the faucet rate-limits you, use https://faucet.solana.com with the same addre
 
 ---
 
-## 3. Build, then deploy
+## 3. Build — then do not click Deploy
 
-Click **Build**. Expect a clean build — this is the same source that compiles to a 41,896-byte sBPF v3 binary in CI.
-
-Click **Deploy**. When it finishes the terminal prints the program id, e.g.
+**Build** works. **Deploy** cannot: Playground compiles with `anchor-cli 1.1.2`, the Solana 3.1 generation, which emits
+sBPF **v0**, and devnet has refused v0 since SIMD-0500 activated. Every attempt ends the same way:
 
 ```text
-Program Id: 4itmqp7rg4WB6gcrsyFqP5mo3Pnt3UAyK3237BMSts5R
+Process error: Simulation failed
+  Detected sbpf_version required by the executable which are not enabled
 ```
 
-**Send that id back.** It goes three places:
+The terminal cannot rescue it either: it is a restricted REPL with no `curl`, `wget` or `python3`, so a v3 build cannot
+be fetched into it, and `setting get` lists editor, connection and wallet keys only — there is no toolchain version to
+change. `experimental.unstable` swaps in a build server that does not answer.
 
-- `declare_id!()` in the program, so the client and the chain agree on one address;
-- the app's config, so `src/lib/chain.ts` sends a real `record_attestation` instead of the SPL Memo it uses today;
-- this repo's docs, with the explorer link.
+Each failed attempt still costs lamports, so stop after the first one.
+
+## 3b. Deploy the binary CI already built
+
+The program is built correctly in GitHub Actions (Agave 4.5, `cargo-build-sbf --arch v3`, `Flags: 0x3`), and published
+to the `ci/qubit-programs` branch. The browser can deploy *that* file:
+
+1. Create `client.ts` in the file panel and paste `client/deploy-devnet.ts` from this folder.
+2. Run it: `run` in the terminal, or the Run button in the editor.
+3. It fetches the published binary and checks its sha256 against the hash CI recorded, writes it into an upgradeable
+   loader buffer (~46 transactions), and calls `DeployWithMaxDataLen`.
+4. It ends with:
+
+```text
+buffer verified byte-for-byte
+PROGRAM_ID=<address>
+executable: true
+```
+
+Roughly 0.3 SOL of rent, and 1–3 minutes. The script is resumable: if a transaction times out, running it again
+continues the same buffer instead of paying for a new one.
+
+**What this submission deployed:**
+
+```text
+1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet
+```
+
+The id lives in exactly one place in the app: `DEPLOYED_PROGRAM_ID` in `src/lib/registry.ts` (or `QUBIT_PROGRAM_ID` in
+the environment). A native program has no IDL and no `declare_id!` — `src/lib/registry.ts` is the client side of the
+wire format, and `test/registry.test.ts` pins it.
 
 ---
 

@@ -43,7 +43,7 @@ import { PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.j
  * `QUBIT_PROGRAM_ID` in the environment. Empty means "not configured yet": the
  * app then fails with an explanation instead of sending to a wrong address.
  */
-const DEPLOYED_PROGRAM_ID = "";
+const DEPLOYED_PROGRAM_ID = "1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk";
 
 export class RegistryUnavailable extends Error {
   constructor(message: string) {
