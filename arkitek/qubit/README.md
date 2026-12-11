@@ -160,3 +160,18 @@ The footer surfaces the rest of the toolkit, because they are the same argument 
 - Hardening: production Postgres, rate limiting, e-mail verification, CSRF tokens, audit log of every attestation.
 
 MIT. Built for the same track as Lifeline: wallets and accounts, post-quantum signatures.
+
+## Deploying somewhere other than Vercel
+
+There is a `netlify.toml` at the repository root for exactly two reasons: Vercel's free plan caps deployment creations per day, and a submission should not
+have a single point of hosting failure. Netlify builds with its Next.js runtime; base directory is `arkitek/qubit`, and three environment variables are
+required:
+
+| Variable | Value | Why |
+| --- | --- | --- |
+| `VAULT_KEY` | 64 hex chars | production refuses the development fallback |
+| `SOLANA_CLUSTER` | `devnet` | |
+| `PGLITE_DIR` | `memory://` | a function has no writable disk |
+
+`/attest` and `/program` never call the server, so they work even if the database does not. `/` needs the API route; if PGlite cannot start in the function,
+that page now says so on screen instead of rendering blank.
