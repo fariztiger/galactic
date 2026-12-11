@@ -281,6 +281,11 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('harness crashed:', error);
+  console.error('harness crashed:', error?.message ?? error);
+  const logs = error?.logs ?? error?.transactionLogs ?? [];
+  for (const line of logs) console.error(`  log: ${line}`);
+  if (error?.error?.logs) {
+    for (const line of error.error.logs) console.error(`  log: ${line}`);
+  }
   process.exit(2);
 });
