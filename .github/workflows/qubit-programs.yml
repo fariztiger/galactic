@@ -86,7 +86,13 @@ jobs:
             echo "Commit: $GITHUB_SHA"
             echo
             echo '```'
-            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result|error\[|panicked" sbf-test.log || echo "no measurements captured"
+            grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" sbf-test.log || echo "no measurements captured"
+            echo '```'
+            echo
+            echo "## Log tail"
+            echo
+            echo '```'
+            tail -n 80 sbf-test.log | sed -e 's/\x1b\[[0-9;]*m//g'
             echo '```'
           } > /tmp/results/RESULTS.md
           cd "$GITHUB_WORKSPACE"

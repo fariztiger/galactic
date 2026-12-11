@@ -162,7 +162,7 @@ async fn measure_ntt_compute_units() {
         simulation.result
     );
     let details = simulation.simulation_details.expect("simulation details");
-    let return_data = details.return_data.data;
+    let return_data = details.return_data.expect("program must return data").data;
     assert_eq!(return_data.len(), 32, "program returned a fingerprint");
     assert_eq!(return_data[24], 1, "forward+inverse round trip must reproduce the input");
     assert_eq!(return_data[25], 1, "the forward transform must change the vector");
