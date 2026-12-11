@@ -78,6 +78,16 @@ jobs:
           ls -l target/deploy/
           readelf -h target/deploy/qubit_programs.so | grep -iE "Flags" || true
 
+      # programs/playground holds copies of the source for the browser IDE. Copies
+      # drift, and a deployed program that no longer matches the tested one is
+      # exactly the kind of quiet lie this repo is supposed to avoid.
+      - name: Playground copy matches the tested source
+        run: |
+          set -euo pipefail
+          diff -u "$WORKDIR/src/lib.rs" arkitek/qubit/programs/playground/src/lib.rs
+          diff -u "$WORKDIR/src/ntt.rs" arkitek/qubit/programs/playground/src/ntt.rs
+          echo "playground copy is identical to the tested source"
+
       - name: Start a test validator with the program loaded
         working-directory: ${{ env.WORKDIR }}
         run: |
