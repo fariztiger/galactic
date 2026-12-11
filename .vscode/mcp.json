@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "solana-mcp": {
+      "type": "http",
+      "url": "https://mcp.solana.com/mcp"
+    }
+  }
+}
