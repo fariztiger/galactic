@@ -1,0 +1,26 @@
+# Netlify deployment for the QuBit app.
+#
+# This file lives INSIDE the app directory on purpose. The Site configuration
+# sets Base directory = arkitek/qubit, and Netlify resolves a `base` key in
+# netlify.toml relative to that base — so a root-level `base = "arkitek/qubit"`
+# would resolve to arkitek/qubit/arkitek/qubit and fail to build. No base key
+# here; the UI owns it.
+#
+# Required environment variables (Site configuration → Environment variables):
+#   VAULT_KEY       64 hex chars; the app refuses to boot in production without it
+#   SOLANA_CLUSTER  devnet
+#   PGLITE_DIR      memory://   (a function has no writable disk)
+#
+# The repository root is a different app (lifeline-solana, Vite) with its own
+# package.json, which is why the base directory matters.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--no-fund --no-audit"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
