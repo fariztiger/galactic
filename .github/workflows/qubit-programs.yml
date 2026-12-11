@@ -37,15 +37,12 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # Pinned to the 3.1 line, the one solana-program-test 3.1 resolves to.
-      # A compiler newer than the test runtime produces an ELF that gets written
-      # into a program account and then fails verification at execution, which
-      # the runtime reports only as "Program is not deployed" — so the compiler
-      # and the runtime have to be the same generation.
-      - name: Install Agave 3.1 (SBF compiler + test runtime)
+      # The harness tracks the CLI's generation. A runtime older than the
+      # compiler writes the ELF into a program account and then fails to verify
+      # it at execution, which surfaces only as "Program is not deployed".
+      - name: Install Agave (SBF compiler + test runtime)
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.14/install)" \
-            || sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
           "$HOME/.local/share/solana/install/active_release/bin/solana" --version || true
 
@@ -57,7 +54,7 @@ jobs:
             ~/.cargo/git
             ~/.cache/solana
             target
-          key: sbf-3.1-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml', 'arkitek/qubit/programs/qubit-programs/Cargo.lock') }}
+          key: sbf4-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml', 'arkitek/qubit/programs/qubit-programs/Cargo.lock') }}
 
       - name: Cargo version pin
         run: cargo --version && solana --version && cargo-build-sbf --version || true
@@ -143,7 +140,8 @@ jobs:
           cargo build-sbf --arch v3 2>&1 | tail -20
           readelf -h target/deploy/hello.so | grep -i Flags || true
           SBF_OUT_DIR="$PWD/target/deploy" BPF_OUT_DIR="$PWD/target/deploy" \
-            cargo test -- --nocapture --test-threads=1 2>&1 | tail -40
+            cargo test -- --nocapture --test-threads=1 2>&1 | tail -40 \
+            | tee "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/control.log"
 
       - name: Check the program actually built
         if: always()
@@ -205,6 +203,12 @@ jobs:
             grep -iE "error|warning: unused|arch|verif" "$P/sbf-build.log" 2>/dev/null | head -20 || echo "no build log"
             readelf -h "$P/target/deploy/qubit_programs.so" 2>/dev/null | grep -iE "Flags" || echo "no readelf"
             ls -l "$P/target/deploy/" 2>/dev/null || true
+            echo '```'
+            echo
+            echo "## Control experiment (hello world)"
+            echo
+            echo '```'
+            tail -n 60 "$P/control.log" 2>/dev/null || echo "control did not run"
             echo '```'
             echo
             tail -n 800 "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no log file"
