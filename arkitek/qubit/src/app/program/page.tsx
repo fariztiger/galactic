@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, PublicKey, Transaction } from "@solana/web3.js";
 import type { Address } from "@solana/kit";
+import { ProgramInteract } from "@/components/program-interact";
 
 const RPC = "https://api.devnet.solana.com";
 const CLUSTER = "devnet";
@@ -440,6 +441,14 @@ export default function ProgramPage() {
             </div>
           )}
         </div>
+
+        <ProgramInteract
+          program={program}
+          rpc={RPC}
+          cluster={CLUSTER}
+          connected={connected}
+          onConnect={setConnected}
+        />
       </div>
     </div>
   );
