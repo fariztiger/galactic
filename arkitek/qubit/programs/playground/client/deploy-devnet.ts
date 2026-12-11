@@ -19,6 +19,7 @@ const BPF_LOADER_UPGRADEABLE = new web3.PublicKey(
 );
 const CHUNK_SIZE = 850;
 const BUFFER_METADATA_SIZE = 37; // UpgradeableLoaderState::Buffer, Some(authority)
+const PROGRAM_ACCOUNT_SIZE = 36; // UpgradeableLoaderState::Program (tag + programdata pubkey)
 
 const anyWallet: any = pg.wallet;
 
@@ -131,32 +132,50 @@ async function send(tx: any, extraSigners: any[] = []) {
     }
   }
 
-  // 4. create the program + programdata accounts and copy the buffer in
+  // 4. create the program account, then hand the buffer to the loader.
+  //
+  // `DeployWithMaxDataLen` does NOT create the program account — it expects a
+  // 36-byte account at the program id, already owned by the loader, and fills in
+  // the programdata PDA itself. Omitting this yields the loader's
+  // "invalid account data for instruction". Playground's own deployer does the
+  // same two instructions in one transaction.
   const programdata = web3.PublicKey.findProgramAddressSync(
     [programId.toBuffer()],
     BPF_LOADER_UPGRADEABLE,
   )[0];
+  const programAccountLamports =
+    await pg.connection.getMinimumBalanceForRentExemption(PROGRAM_ACCOUNT_SIZE);
+
   const deployData = new Uint8Array(12);
   const deployView = new DataView(deployData.buffer);
   deployView.setUint32(0, 2, true); // DeployWithMaxDataLen
   deployView.setBigUint64(4, BigInt(bytes.length), true);
 
+  const deployIx = new web3.TransactionInstruction({
+    programId: BPF_LOADER_UPGRADEABLE,
+    keys: [
+      { pubkey: pg.wallet.publicKey, isSigner: true, isWritable: true }, // payer
+      { pubkey: programdata, isSigner: false, isWritable: true },
+      { pubkey: programId, isSigner: false, isWritable: true },
+      { pubkey: bufferKeypair.publicKey, isSigner: false, isWritable: true },
+      { pubkey: web3.SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
+      { pubkey: web3.SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false },
+      { pubkey: web3.SystemProgram.programId, isSigner: false, isWritable: false },
+      { pubkey: pg.wallet.publicKey, isSigner: true, isWritable: false }, // authority
+    ],
+    data: deployData,
+  });
+
   await send(
     new web3.Transaction().add(
-      new web3.TransactionInstruction({
+      web3.SystemProgram.createAccount({
+        fromPubkey: pg.wallet.publicKey,
+        newAccountPubkey: programId,
+        lamports: programAccountLamports,
+        space: PROGRAM_ACCOUNT_SIZE,
         programId: BPF_LOADER_UPGRADEABLE,
-        keys: [
-          { pubkey: pg.wallet.publicKey, isSigner: true, isWritable: true },
-          { pubkey: programdata, isSigner: false, isWritable: true },
-          { pubkey: programId, isSigner: true, isWritable: true },
-          { pubkey: bufferKeypair.publicKey, isSigner: false, isWritable: true },
-          { pubkey: web3.SYSVAR_RENT_PUBKEY, isSigner: false, isWritable: false },
-          { pubkey: web3.SYSVAR_CLOCK_PUBKEY, isSigner: false, isWritable: false },
-          { pubkey: web3.SystemProgram.programId, isSigner: false, isWritable: false },
-          { pubkey: pg.wallet.publicKey, isSigner: true, isWritable: false },
-        ],
-        data: deployData,
       }),
+      deployIx,
     ),
     [programKeypair],
   );
@@ -168,10 +187,11 @@ async function send(tx: any, extraSigners: any[] = []) {
         new web3.TransactionInstruction({
           programId: BPF_LOADER_UPGRADEABLE,
           keys: [
-            { pubkey: bufferKeypair.publicKey, isSigner: true, isWritable: true },
-            { pubkey: pg.wallet.publicKey, isSigner: true, isWritable: true },
+            { pubkey: bufferKeypair.publicKey, isSigner: false, isWritable: true },
+            { pubkey: pg.wallet.publicKey, isSigner: false, isWritable: true },
+            { pubkey: pg.wallet.publicKey, isSigner: true, isWritable: false },
           ],
-          data: Uint8Array.from([5, 0, 0, 0]), // Close
+          data: Uint8Array.from([5, 0, 0, 0]), // Close: [buffer, recipient, authority]
         }),
       ),
       [bufferKeypair],
