@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ActivityView, CreateWalletModal, MnemonicModal, Overview, SendModal, WalletsView } from "@/components/views";
+import {
+  ActivityView,
+  CreateWalletModal,
+  MnemonicModal,
+  Overview,
+  PageHeading,
+  SendModal,
+  WalletsView,
+} from "@/components/views";
 import { AttestationLab } from "@/components/lab";
 import { Footer } from "@/components/footer";
 import { Sidebar, Topbar, type Page } from "@/components/shell";
@@ -19,6 +27,7 @@ export default function Home() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [sendWallet, setSendWallet] = useState<WalletDto | null>(null);
   const [mnemonic, setMnemonic] = useState<{ phrase: string; address: string } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const announce = useCallback((tone: "ok" | "warn", text: string) => {
     setNotice({ tone, text });
@@ -32,14 +41,20 @@ export default function Home() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Unable to load workspace.");
       setWorkspace(data as WorkspaceDto);
+      setLoadError(null);
     } catch (error) {
-      announce("warn", error instanceof Error ? error.message : "Unable to load workspace.");
+      const text = error instanceof Error ? error.message : "Unable to load workspace.";
+      setLoadError(text);
+      announce("warn", text);
     } finally {
       setBusy(false);
     }
   }, [announce]);
 
   useEffect(() => {
+    // Tells layout.tsx's inline watchdog that the bundle actually ran, so it can
+    // distinguish "slow network" from "JavaScript never executed".
+    document.body.dataset.booted = "1";
     void load();
   }, [load]);
 
@@ -132,13 +147,52 @@ export default function Home() {
   };
 
   if (!workspace) {
+    // Not a bare line of text on a black page: this is the first thing anyone
+    // sees, and if the workspace call fails it has to say so and offer a way on.
     return (
       <div className="main-shell">
         <div className="main-content">
-          <div className="empty-state">
-            <h3>Waking the workspace…</h3>
-            <p>{busy ? "Loading wallets and the devnet RPC." : "Nothing to show yet."}</p>
-          </div>
+          <PageHeading title="QuBit" description="A Solana wallet where every spend carries a post-quantum witness." />
+          {loadError ? (
+            <div className="panel" style={{ borderColor: "#4a2530", background: "#1b1218", padding: 20 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, color: "#ffb9c6" }}>The workspace did not load</h3>
+              <p className="muted" style={{ marginTop: 8, lineHeight: 1.8 }}>
+                The page rendered, so this is the API call — not the bundle. The server said:
+              </p>
+              <pre
+                style={{
+                  marginTop: 12,
+                  padding: 12,
+                  borderRadius: 8,
+                  background: "#120d11",
+                  border: "1px solid #3a2028",
+                  color: "#ffb3c0",
+                  fontSize: 11,
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                }}
+              >
+                {loadError}
+              </pre>
+              <div style={{ display: "flex", gap: 9, marginTop: 15, flexWrap: "wrap" }}>
+                <button className="button primary" onClick={() => void load()} disabled={busy}>
+                  Try again
+                </button>
+                <a className="button secondary" href="/attest">
+                  Use the signing page instead
+                </a>
+              </div>
+              <p className="muted small" style={{ marginTop: 12, lineHeight: 1.8 }}>
+                <code>/attest</code> does not touch the database: it signs in this tab and sends straight to devnet, so
+                it works even when the store is empty or unreachable.
+              </p>
+            </div>
+          ) : (
+            <div className="empty-state">
+              <h3>Talking to devnet…</h3>
+              <p>{busy ? "Loading the workspace and reading balances." : "Waiting for the first response."}</p>
+            </div>
+          )}
         </div>
       </div>
     );
