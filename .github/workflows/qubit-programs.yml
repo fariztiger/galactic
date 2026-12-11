@@ -86,6 +86,65 @@ jobs:
           SBF_OUT_DIR="$PWD/target/deploy" BPF_OUT_DIR="$PWD/target/deploy" \
             RUST_LOG=debug cargo test -- --nocapture --test-threads=1 2>&1 | tee sbf-test.log
 
+      # Control experiment: a hello-world program built and deployed by exactly
+      # the same toolchain and harness. If this passes, the failure is in our
+      # program; if it fails too, it is the toolchain/runtime pairing.
+      - name: Control experiment - hello world on the same harness
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf /tmp/hello && mkdir -p /tmp/hello/src /tmp/hello/tests
+          cat > /tmp/hello/Cargo.toml <<'EOF'
+          [package]
+          name = "hello"
+          version = "0.1.0"
+          edition = "2021"
+
+          [lib]
+          crate-type = ["cdylib", "lib"]
+
+          [dependencies]
+          solana-program = "3"
+
+          [dev-dependencies]
+          solana-program-test = "3"
+          solana-sdk = "3"
+          tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+          EOF
+          cat > /tmp/hello/src/lib.rs <<'EOF'
+          use solana_program::{account_info::AccountInfo, entrypoint, entrypoint::ProgramResult, msg, pubkey::Pubkey};
+          entrypoint!(process_instruction);
+          pub fn process_instruction(_p: &Pubkey, _a: &[AccountInfo], _d: &[u8]) -> ProgramResult {
+              msg!("hello");
+              Ok(())
+          }
+          EOF
+          cat > /tmp/hello/tests/hello.rs <<'EOF'
+          use solana_program_test::ProgramTest;
+          use solana_sdk::{
+              instruction::Instruction, pubkey::Pubkey, signature::Signer, transaction::Transaction,
+          };
+
+          #[tokio::test]
+          async fn hello_deploys() {
+              let program_id = Pubkey::new_unique();
+              let mut pt = ProgramTest::default();
+              pt.add_program("hello", program_id, None);
+              let (banks_client, payer, blockhash) = pt.start().await;
+              let ix = Instruction { program_id, accounts: vec![], data: vec![] };
+              let tx = Transaction::new_signed_with_payer(&[ix], Some(&payer.pubkey()), &[&payer], blockhash);
+              match banks_client.process_transaction(tx).await {
+                  Ok(()) => println!("CONTROL: hello deployed and ran"),
+                  Err(e) => panic!("CONTROL: hello failed: {e:?}"),
+              }
+          }
+          EOF
+          cd /tmp/hello
+          cargo build-sbf --arch v3 2>&1 | tail -20
+          readelf -h target/deploy/hello.so | grep -i Flags || true
+          SBF_OUT_DIR="$PWD/target/deploy" BPF_OUT_DIR="$PWD/target/deploy" \
+            cargo test -- --nocapture --test-threads=1 2>&1 | tail -40
+
       - name: Check the program actually built
         if: always()
         run: |
