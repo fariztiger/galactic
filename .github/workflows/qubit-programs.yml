@@ -56,7 +56,7 @@ jobs:
       - name: Cargo version pin
         run: cargo --version && solana --version && cargo-build-sbf --version || true
 
-      - name: Diagnostics: toolchain versions
+      - name: Diagnostics - toolchain versions
         run: |
           solana --version || true
           cargo-build-sbf --version || true
