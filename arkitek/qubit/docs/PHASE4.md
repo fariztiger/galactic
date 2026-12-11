@@ -117,8 +117,57 @@ multiply-and-reduce, not bignum.
 
 ---
 
+---
+
+## 4b/4c measured (the number, from a real runtime)
+
+The experiment above ran. `programs/qubit-programs` is a real Solana program, built by CI to
+`target/deploy/qubit_programs.so` (41,896 bytes, sBPF v3), loaded into a `solana-test-validator`, and driven over
+JSON-RPC by `programs/harness/qubit-check.mjs`. Run
+[48855913545](https://github.com/fariztiger/galactic/actions/runs/48855913545), all checks passed:
+
+```text
+PASS attestation recorded bytes=128 magic="qubitv1\u0000" nonce=1 digest_matches=true consumed=0
+PASS record layout matches the documented 128 bytes
+CU_RECORD=6097
+PASS repeat nonce rejected (rejected: strictly increasing)
+PASS skipped nonce rejected (rejected: strictly increasing)
+PASS nonce 2 accepted when it follows 1
+PASS mismatched digest rejected (rejected: does not match)
+CU_CONSUME=3546
+PASS attestation consumed once
+PASS replay rejected (rejected: already consumed)
+CU_BENCH_TX=510058      # forward NTT + inverse NTT in one instruction
+CU_PER_NTT=255029
+CU_BUDGET_PER_INSTRUCTION=200000
+VERDICT=over budget
+```
+
+Three things this settles.
+
+**The registry works and is cheap.** Recording an attestation costs 6,097 CU, consuming one costs 3,546 CU — about
+3% and 1.8% of the 200k per-instruction budget. The nonce and replay rules are enforced by the runtime, not by the
+client: the rejected cases above are the chain saying no.
+
+**The naive transform does not fit.** 255,029 CU per 512-point NTT is the *upper bound* — this implementation reduces
+with `u64 % q`, deliberately the slow, obvious way, because that is what tells you whether there is room. There is not:
+one NTT alone is 1.27× the per-instruction ceiling, and Falcon-512 verification needs more than one transform, plus
+SHAKE-256 hash-to-point and norm checks.
+
+**So Phase 4c stays what it was.** A Montgomery/Barrett reduction over `u32` limbs buys perhaps 5–10×, which could
+bring one transform to roughly 25k–50k CU. Even then a full verification is several transforms plus variable-length
+hashing inside one 200k-CU instruction, on a program that would need an audit. The honest architecture is the one
+already shipped: **the signature is verified off-chain, and the chain enforces that an attestation exists, belongs to
+the wallet, and has not been replayed.** That is what Phases 2 and 4a do, and it is now backed by a measurement rather
+than a guess.
+
+The benchmark stays in the program because it is the instrument that would tell us if this verdict changes — with
+`--arch v3` and a real validator, re-running it after an arithmetic rewrite costs one CI run.
+
+---
+
 ## What is deliberately not here
 
-- **No uncompiled Rust in this repository.** A program that has never been built is a liability in a submission; the
-  design above is specific enough to build from, and the measurement comes first.
 - No upgrade-authority ceremony, no audit claims. Phase 4c needs both before it should touch mainnet.
+- No claim that the on-chain half verifies a Falcon signature. It verifies that an attestation exists and was not
+  replayed; the signature check happens off-chain and the UI says so.

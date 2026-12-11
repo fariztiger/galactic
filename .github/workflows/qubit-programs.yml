@@ -1,0 +1,209 @@
+name: QuBit programs
+
+# The on-chain half needs a toolchain this workspace does not have: the Solana
+# SBF compiler, a runtime, and an RPC endpoint. GitHub's runners have all three,
+# so the program is built, executed and measured there; the numbers land in
+# ci/RESULTS.md on the ci/qubit-programs branch, which is the only channel this
+# workspace can read.
+#
+# The tests deliberately run against `solana-test-validator` rather than
+# `solana-program-test`: see programs/harness/qubit-check.mjs for why (a
+# hello-world program fails the same way under a mismatched harness, so it is
+# the crate/CLI pairing, not the program).
+
+on:
+  push:
+    paths:
+      - "arkitek/qubit/programs/**"
+      - ".github/workflows/qubit-programs.yml"
+  pull_request:
+    paths:
+      - "arkitek/qubit/programs/**"
+      - ".github/workflows/qubit-programs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qubit-programs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WORKDIR: arkitek/qubit/programs/qubit-programs
+
+jobs:
+  sbf:
+    name: Build and test on SBF
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Agave (SBF compiler + validator)
+        run: |
+          set -euo pipefail
+          # Download the installer first: `sh -c "$(curl ...)"` silently does
+          # nothing when the release does not exist, and the next step then fails
+          # with "command not found" instead of "no such release".
+          curl -sSfL https://release.anza.xyz/v4.5.0/install -o /tmp/agave-install.sh \
+            || curl -sSfL https://release.anza.xyz/stable/install -o /tmp/agave-install.sh
+          sh /tmp/agave-install.sh
+          BIN="$HOME/.local/share/solana/install/active_release/bin"
+          echo "$BIN" >> "$GITHUB_PATH"
+          "$BIN/solana" --version
+          "$BIN/cargo-build-sbf" --version
+
+      - name: Cache cargo and SBF platform tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/solana
+            arkitek/qubit/programs/qubit-programs/target
+          key: sbf-v4-${{ runner.os }}-${{ hashFiles('arkitek/qubit/programs/qubit-programs/Cargo.toml') }}
+
+      - name: Build on SBF (sBPF v3)
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana --version
+          cargo-build-sbf --arch v3 2>&1 | tee sbf-build.log
+          ls -l target/deploy/
+          readelf -h target/deploy/qubit_programs.so | grep -iE "Flags" || true
+
+      # programs/playground holds copies of the source for the browser IDE. Copies
+      # drift, and a deployed program that no longer matches the tested one is
+      # exactly the kind of quiet lie this repo is supposed to avoid.
+      - name: Playground copy matches the tested source
+        run: |
+          set -euo pipefail
+          diff -u "$WORKDIR/src/lib.rs" arkitek/qubit/programs/playground/src/lib.rs
+          diff -u "$WORKDIR/src/ntt.rs" arkitek/qubit/programs/playground/src/ntt.rs
+          echo "playground copy is identical to the tested source"
+
+      - name: Start a test validator with the program loaded
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana-keygen new --no-bip39-passphrase --silent \
+            --outfile /tmp/program-keypair.json --force
+          PROGRAM_ID=$(solana-keygen pubkey /tmp/program-keypair.json)
+          echo "PROGRAM_ID=$PROGRAM_ID" >> "$GITHUB_ENV"
+          solana-keygen new --no-bip39-passphrase --silent \
+            --outfile /tmp/payer-keypair.json --force
+          echo "PAYER_KEYPAIR=/tmp/payer-keypair.json" >> "$GITHUB_ENV"
+          solana-test-validator \
+            --reset --quiet --ledger /tmp/qubit-ledger \
+            --bpf-program "$PROGRAM_ID" target/deploy/qubit_programs.so \
+            > /tmp/validator.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if solana -u http://127.0.0.1:8899 cluster-version >/dev/null 2>&1; then
+              echo "validator is up as $PROGRAM_ID"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "validator did not come up"; tail -50 /tmp/validator.log; exit 1
+
+      - name: Run the end-to-end checks over RPC
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          cd arkitek/qubit/programs/harness
+          npm init -y >/dev/null 2>&1
+          npm install --silent @solana/web3.js@^1.98.0 >/dev/null 2>&1
+          RPC_URL=http://127.0.0.1:8899 \
+          PROGRAM_ID="$PROGRAM_ID" \
+          PAYER_KEYPAIR="$PAYER_KEYPAIR" \
+            node qubit-check.mjs 2>&1 | tee harness.log
+
+      - name: Extract measurements
+        if: always()
+        run: |
+          {
+            echo "## QuBit program measurements"
+            echo
+            echo '```'
+            grep -E "^(PASS|FAIL|CU_|VERDICT|RESULT|CHECKS_FAILED|PROGRAM_ID|RECORD_PDA|NTT_ROOT)=" \
+              "arkitek/qubit/programs/harness/harness.log" 2>/dev/null || echo "no measurements captured"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish measurements to a results branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -x
+          rm -rf /tmp/results-repo && mkdir -p /tmp/results-repo
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/results-repo
+          cd /tmp/results-repo
+          git checkout -B ci/qubit-programs origin/ci/qubit-programs 2>/dev/null || git checkout -B ci/qubit-programs
+          mkdir -p ci
+          P="${GITHUB_WORKSPACE}/${WORKDIR}"
+          H="${GITHUB_WORKSPACE}/arkitek/qubit/programs/harness"
+          {
+            echo "# SBF build + end-to-end results"
+            echo
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "Commit: ${GITHUB_SHA}"
+            echo
+            echo "## Checks and measurements"
+            echo
+            echo '```'
+            grep -E "^(PASS|FAIL|CU_|VERDICT|RESULT|CHECKS_FAILED|PROGRAM_ID|RECORD_PDA|NTT_ROOT)=" \
+              "$H/harness.log" 2>/dev/null || echo "no measurements captured"
+            echo '```'
+            echo
+            echo "## Build"
+            echo
+            echo '```'
+            solana --version || true
+            cargo-build-sbf --version || true
+            grep -iE "error|verif" "$P/sbf-build.log" 2>/dev/null | head -20 || true
+            readelf -h "$P/target/deploy/qubit_programs.so" 2>/dev/null | grep -i "Flags" \
+              || echo "no readelf (program did not build)"
+            ls -l "$P/target/deploy/" 2>/dev/null || true
+            echo '```'
+            echo
+            echo "## Errors"
+            echo
+            echo '```'
+            grep -nE "^(error|thread .* panicked|failures:)|error\[E[0-9]+\]|harness crashed|FAIL " \
+              "$H/harness.log" "$P/sbf-build.log" 2>/dev/null | head -40 || true
+            echo '```'
+            echo
+            echo "## Harness log (last 400 lines, ANSI stripped)"
+            echo
+            echo '```'
+            tail -n 400 "$H/harness.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no harness log"
+            echo '```'
+          } > ci/RESULTS.md
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git add ci/RESULTS.md
+          git commit -m "SBF results for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-programs
+
+      - name: Stop the validator
+        if: always()
+        run: pkill -f solana-test-validator || true
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qubit-programs
+          path: |
+            arkitek/qubit/programs/qubit-programs/target/deploy/*.so
+            arkitek/qubit/programs/harness/harness.log
+            arkitek/qubit/programs/qubit-programs/sbf-build.log
+          if-no-files-found: warn

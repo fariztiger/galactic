@@ -1,0 +1,28 @@
+# Solana Playground build of the same program.
+#
+# Two differences from ../qubit-programs/Cargo.toml, both only because Playground
+# builds and deploys in a browser sandbox:
+#   * no dev-dependencies (no solana-program-test, no tokio — nothing to run tests here)
+#   * no [profile.release] tuning
+#
+# The source files are copies, not symlinks, because Playground builds only the
+# folder it imported. `.github/workflows/qubit-programs.yml` diffs them against
+# ../qubit-programs/src on every push, so they cannot quietly drift apart.
+#
+# `solana-program = "2"` is deliberate: this program uses no 2.x-or-3.x-specific
+# API, so it builds on either. If Playground's build complains about the version,
+# copy whatever version its own template pins — nothing else needs to change.
+[package]
+name = "qubit-programs"
+version = "0.1.0"
+edition = "2021"
+description = "Qubit attestation registry + NTT benchmark (Playground build)."
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "qubit_programs"
+
+[dependencies]
+solana-program = "2"

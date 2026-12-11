@@ -1,0 +1,24 @@
+[package]
+name = "qubit-programs"
+version = "0.1.0"
+edition = "2021"
+description = "QuBit on-chain half: attestation registry, and the NTT benchmark that decides whether Falcon-512 can be verified inside SBF."
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "qubit_programs"
+
+[dependencies]
+solana-program = "3"
+
+[dev-dependencies]
+solana-program-test = { version = "4", features = ["agave-unstable-api"] }
+solana-sdk = { version = "4", features = ["full"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
