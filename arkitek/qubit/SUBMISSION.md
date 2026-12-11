@@ -20,8 +20,19 @@ attestation digest is then anchored on-chain and re-read back, so the record is 
 PGlite in memory (`PGLITE_DIR=memory://`), so state resets between cold starts, and the vault key on that deployment
 is a throwaway generated for the demo, not a secret anyone should reuse.
 
-<https://qubit-wallet-fawn.vercel.app/attest> is the narrow path: it takes a keypair, signs a claim with Falcon-512 in
-the browser, anchors the digest through the registry program, and reads the record back.
+### Try it in a minute
+
+1. Open <https://qubit-wallet-fawn.vercel.app/attest>.
+2. Put Phantom on **Devnet**: Settings → Developer Settings → Change Network. (Phantom's *Testnet Mode* is a different
+   cluster and will not have your devnet funds.)
+3. **Connect Phantom**, then fund the address at <https://faucet.solana.com> if the balance reads 0 — the page offers
+   the link when it does.
+4. Press **Sign with Phantom**. Phantom shows one transaction containing a lamport transfer and a
+   `record_attestation`; approve it.
+
+The page then reads the record account back and compares digests. You should see
+`the record on-chain holds this digest`, the 32-byte digest, the Falcon key hash, and two explorer links. No extension
+handy? The *Paste a keypair* tab does the same thing with a throwaway key that never leaves the tab.
 
 **The measurement that decides the hard part.** A 512-point NTT — the core of Falcon-512 verification — costs
 **255,029 CU** on SBF with a deliberately naive `u64 % q` reduction, against a 200,000 CU per-instruction ceiling.
