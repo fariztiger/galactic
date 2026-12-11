@@ -1,0 +1,139 @@
+name: QuBit verified build
+
+# Deterministic (Docker) build of the Qubit program with solana-verify.
+# Put this file at .github/workflows/qubit-verified-build.yml
+#
+# Why a separate workflow: the existing "QuBit programs" workflow builds with a
+# plain `cargo-build-sbf --arch v3` on the runner. That binary is great for
+# testing, but verification only matches a binary built inside the
+# solana-verifiable-build Docker image, so the artifact you deploy for
+# verification has to come from this workflow instead.
+#
+# Output: branch ci/qubit-verified, containing
+#   ci/qubit_programs.so          <- deploy THIS one
+#   ci/qubit_programs.so.sha256   <- plain sha256 of the file (for client.ts)
+#   ci/EXECUTABLE_HASH            <- solana-verify hash (trailing zeros stripped)
+#   ci/COMMIT                     <- commit to pass as --commit-hash
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_image:
+        description: >-
+          Optional solana-verifiable-build image (tag or @sha256 digest).
+          Leave empty to let solana-verify pick one from Cargo.lock.
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qubit-verified-build
+  cancel-in-progress: true
+
+env:
+  MOUNT_PATH: arkitek/qubit/programs/qubit-programs
+  LIB_NAME: qubit_programs
+
+jobs:
+  verified-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache solana-verify
+        id: cache-verify
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/solana-verify
+          key: solana-verify-${{ runner.os }}-v1
+
+      - name: Install solana-verify
+        if: steps.cache-verify.outputs.cache-hit != 'true'
+        run: cargo install solana-verify --locked
+
+      # solana-verify refuses to build without a lock file, and verification
+      # re-builds from the repo, so the lock file must be committed.
+      - name: Cargo.lock must be committed
+        run: |
+          set -euo pipefail
+          test -f "$MOUNT_PATH/Cargo.lock" || {
+            echo "::error::$MOUNT_PATH/Cargo.lock is missing (or git-ignored). Commit it."
+            exit 1
+          }
+
+      - name: Deterministic build in Docker (sBPF v3)
+        env:
+          BASE_IMAGE: ${{ inputs.base_image }}
+        run: |
+          set -euo pipefail
+          cd "$MOUNT_PATH"
+          ARGS=(--library-name "$LIB_NAME" --arch v3)
+          if [ -n "${BASE_IMAGE:-}" ]; then
+            ARGS+=(--base-image "$BASE_IMAGE")
+          fi
+          solana-verify build "${ARGS[@]}" 2>&1 | tee verified-build.log
+          ls -l target/deploy/
+          solana-verify get-executable-hash "target/deploy/${LIB_NAME}.so" | tee executable-hash.txt
+          sha256sum "target/deploy/${LIB_NAME}.so"
+
+      - name: Step summary
+        run: |
+          {
+            echo "## Verified build"
+            echo
+            echo "Commit: \`${GITHUB_SHA}\`"
+            echo
+            echo "Executable hash (solana-verify):"
+            echo '```'
+            cat "$MOUNT_PATH/executable-hash.txt"
+            echo '```'
+            echo "sha256 of the .so file:"
+            echo '```'
+            sha256sum "$MOUNT_PATH/target/deploy/${LIB_NAME}.so"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish binary to ci/qubit-verified
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SRC="${GITHUB_WORKSPACE}/${MOUNT_PATH}"
+          rm -rf /tmp/out && git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/out
+          cd /tmp/out
+          if git ls-remote --exit-code --heads origin ci/qubit-verified >/dev/null 2>&1; then
+            git fetch --depth 1 origin ci/qubit-verified
+            git checkout -B ci/qubit-verified FETCH_HEAD
+          else
+            git checkout --orphan ci/qubit-verified
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p ci
+          cp "$SRC/target/deploy/${LIB_NAME}.so" ci/qubit_programs.so
+          ( cd ci && sha256sum qubit_programs.so > qubit_programs.so.sha256 )
+          awk '{print $1}' "$SRC/executable-hash.txt" | tail -n1 > ci/EXECUTABLE_HASH
+          echo "${GITHUB_SHA}" > ci/COMMIT
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git add ci
+          git commit -m "Verified build for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-verified
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qubit-verified-build
+          path: |
+            arkitek/qubit/programs/qubit-programs/target/deploy/*.so
+            arkitek/qubit/programs/qubit-programs/verified-build.log
+            arkitek/qubit/programs/qubit-programs/executable-hash.txt
+          if-no-files-found: warn
