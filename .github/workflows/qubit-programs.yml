@@ -93,10 +93,16 @@ jobs:
             grep -E "CU_TOTAL|CU_PER_NTT|CU_BUDGET|VERDICT|test result" "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null || echo "no measurements captured"
             echo '```'
             echo
-            echo "## Log (last 300 lines, ANSI stripped)"
+            echo "## Errors"
             echo
             echo '```'
-            tail -n 300 "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no log file"
+            grep -nE "^(error|warning: unused|thread .* panicked|failures:)|error\[E[0-9]+\]|FAILED" "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | head -40 || true
+            echo '```'
+            echo
+            echo "## Log (last 800 lines, ANSI stripped)"
+            echo
+            echo '```'
+            tail -n 800 "${GITHUB_WORKSPACE}/arkitek/qubit/programs/qubit-programs/sbf-test.log" 2>/dev/null | sed -e 's/\x1b\[[0-9;]*m//g' || echo "no log file"
             echo '```'
           } > ci/RESULTS.md
           git config user.name "qubit-ci"
