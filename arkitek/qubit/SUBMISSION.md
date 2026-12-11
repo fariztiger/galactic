@@ -15,6 +15,14 @@ attestation digest is then anchored on-chain and re-read back, so the record is 
 | The chain verifying the *post-quantum signature* | **Not implemented, on purpose.** Measured, not hand-waved: see the compute numbers below. |
 | Lifeline (offline relay) | A footer sub-utility, not a second product. |
 
+**Live demo.** <https://qubit-wallet-fawn.vercel.app> — the whole app, deployed on Vercel with root directory
+`arkitek/qubit`, so the server half has devnet egress. Two consequences worth knowing before clicking: the database is
+PGlite in memory (`PGLITE_DIR=memory://`), so state resets between cold starts, and the vault key on that deployment
+is a throwaway generated for the demo, not a secret anyone should reuse.
+
+<https://qubit-wallet-fawn.vercel.app/attest> is the narrow path: it takes a keypair, signs a claim with Falcon-512 in
+the browser, anchors the digest through the registry program, and reads the record back.
+
 **The measurement that decides the hard part.** A 512-point NTT — the core of Falcon-512 verification — costs
 **255,029 CU** on SBF with a deliberately naive `u64 % q` reduction, against a 200,000 CU per-instruction ceiling.
 Forward plus inverse in one instruction cost 510,058 CU. Run

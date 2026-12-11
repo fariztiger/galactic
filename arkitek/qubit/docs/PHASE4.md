@@ -186,6 +186,10 @@ reproducible-build attestation on it and no contact file, so nobody should read 
 The id is a real, publicly checkable account: `getAccountInfo` returns `executable: true` for it, the loader owns it,
 and any transfer the app anchors leaves an invocation of it in the transaction and a record account behind.
 
+A copy of the app is deployed at <https://qubit-wallet-fawn.vercel.app> (root directory `arkitek/qubit`), which is
+also the first environment that can actually reach devnet end to end. It runs against an in-memory database, so it
+demonstrates the loop rather than keeping a record of it.
+
 ### How it got there (the part worth recording)
 
 Not with the IDE's Deploy button. Solana Playground compiles with `anchor-cli 1.1.2` (the Solana 3.1 generation),
