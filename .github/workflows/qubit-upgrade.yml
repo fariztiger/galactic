@@ -70,11 +70,12 @@ jobs:
       - name: Check the authority before spending anything
         env:
           QUBIT_VERIFIED_SECRET: ${{ secrets.QUBIT_VERIFIED_SECRET }}
-          PROGRAM_ID: ${{ env.PROGRAM_ID }}
-          RPC_URL: ${{ env.RPC_URL }}
         run: |
-          set -uo pipefail
-          report() { echo "$*" | tee -a authority-check.txt; }
+          # workflow-level env supplies PROGRAM_ID and RPC_URL; re-declaring them
+          # from the env context is how this step died silently the first time.
+          exec > >(tee -a authority-check.txt) 2>&1
+          set -x
+          report() { echo "$*"; }
           fail() { report "$*"; echo "::error::$*"; exit 1; }
 
           if [ -z "${QUBIT_VERIFIED_SECRET:-}" ]; then
