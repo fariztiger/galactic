@@ -227,6 +227,28 @@ If the image set gains a v3 image, `qubit-upgrade.yml` finishes this in one run 
 `ci/UPGRADE_VERDICT.txt`. Until then the honest claim stays where the measurement puts it: **deterministic and
 reproducible, deployed and unverified.**
 
+## The program's icon: attempted, stopped, and why
+
+Explorer shows a program's **name** from `security.txt` (which is on chain here) but its **icon** from a Program
+Metadata Program account with seed `metadata`. Those are different mechanisms, and the second one was attempted
+rather than assumed: the instruction was built in the browser from the generated client's own layout so Phantom
+could sign it, and devnet rejected it at simulation:
+
+```
+Program ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S failed:
+  An account does not have enough lamports to be rent-exempt
+```
+
+The cause is in the PMP program's own source, not in the encoding: `initialize` documents that the metadata account
+"must be a PDA derived from the program ID and the seed" and "must have lamports (pre-funded account)". PMP does not
+create it. The correct sequence is three instructions — fund the PDA, `allocate` (which is the step that assigns and
+sizes the account through `invoke_signed`), then `initialize` — and the middle one's optional-seed encoding could not
+be confirmed without spending a real one-shot write on it.
+
+The account can be created exactly once, so guessing is not free. The panel was removed rather than shipped broken:
+the page no longer offers a button that cannot work, and this paragraph is the record of why. Nothing else in the
+submission depends on it.
+
 ## security.txt: on chain, by the other mechanism
 
 There are two ways to publish one, and this submission ran into the difference between them.
