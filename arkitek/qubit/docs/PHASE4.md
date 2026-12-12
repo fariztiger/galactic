@@ -170,18 +170,27 @@ The benchmark stays in the program because it is the instrument that would tell 
 
 ```
 program id   1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
-programdata  GTSzuYvZ4qSTHS37D6pK5k4cFTvCdbApE4gYeyg3yMUK
+programdata  GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX
 explorer     https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet
-binary       qubit_programs.so, 41,912 bytes, sha256 76a79b8e…08ae09f, the exact artifact CI measured
-deployed     slot 532,037,223, 2026-12-11T21:25:17Z
-authority    the Playground browser wallet that deployed it — it can upgrade or close the program
-rent         ~0.3 SOL, held by the programdata account, not by the program account
+binary       qubit_programs.so, 45,112-byte ELF, sha256 60b7ea9f…dbf7214 (read from the programdata account)
+deployed     slot 532,112,510, 2026-12-12
+authority    92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A — the Playground browser wallet
+rent         held by the programdata account, not by the program account
 ```
 
-The explorer reports `Executable: Yes` and `Upgradeable: Yes` for that address, which is the claim this
-paragraph exists to make checkable. It also reports **`Program Not Verified`** and **`Program has no
-security.txt`**: published by compiling it into the program (`solana_security_txt`), so it is inside the deployed bytes; the `program-metadata` account route was not taken because it needs an upgrade-authority signature. There is still no `solana-verify`
-reproducible-build attestation on it and no contact file, so nobody should read "deployed" as "audited".
+That address is publicly checkable: `getAccountInfo` returns `executable: true` for it, the loader owns it, and a
+spend the app anchors leaves an invocation of it in the transaction plus a record account behind.
+
+Explorer's own verdict on that page, quoted rather than paraphrased:
+
+- **`Verified Build: Program Not Verified`** — see the section on why the chain refused the deterministic build
+- **`Security.txt: Included`** — the payload is compiled into the program by `solana_security_txt`, so it lives
+  inside the deployed bytes; the `program-metadata` account route was never taken, because it needs an
+  upgrade-authority signature and its canonical PDA returns `null` on devnet
+
+Neither line is a compliment: deployed is not audited, and the security payload is a contact route, not a review.
+
+A copy of the app is deployed at <https://qubit-wallet-fawn.vercel.app> (root directory `arkitek/qubit`), which is
 
 The id is a real, publicly checkable account: `getAccountInfo` returns `executable: true` for it, the loader owns it,
 and any transfer the app anchors leaves an invocation of it in the transaction and a record account behind.
