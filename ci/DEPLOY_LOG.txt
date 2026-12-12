@@ -1,0 +1,32 @@
+--- current size ---
+
+Program Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+Owner: BPFLoaderUpgradeab1e11111111111111111111111
+ProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX
+Authority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
+Last Deployed In Slot: 532140871
+Data Length: 55352 (0xd838) bytes
+Balance: 0.142976875 SOL
+
+--- extend by 60000 bytes ---
+
+Extended Program Id 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk by 60000 bytes
+
+--- deploy ---
+=============================================================================
+Recover the intermediate account's ephemeral keypair file with
+`solana-keygen recover` and the following 12-word seed phrase:
+=============================================================================
+sibling pole battle bacon thing budget chunk ginger blouse economy minor dirt
+=============================================================================
+To resume a deploy, pass the recovered keypair as the
+[BUFFER_SIGNER] to `solana program deploy` or `solana program write-buffer'.
+Or to recover the account's lamports, use:
+=============================================================================
+solana program close 9r4HDa6BMA4hGh9YnNEM2ZV19dKyRvR4zXRTUXfPMbPM
+=============================================================================
+Error: Deploying program failed: RPC response error -32002: Transaction simulation failed: Error processing Instruction 0: invalid account data for instruction; 3 log messages:
+  Program BPFLoaderUpgradeab1e11111111111111111111111 invoke [1]
+  Detected sbpf_version required by the executable which are not enabled
+  Program BPFLoaderUpgradeab1e11111111111111111111111 failed: invalid account data for instruction
+

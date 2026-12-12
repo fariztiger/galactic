@@ -23,17 +23,17 @@ treating it as a JSON keypair array
 + echo 'secret pubkey: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A'
 secret pubkey: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
 ++ solana program show 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk -u https://api.devnet.solana.com -k /tmp/authority.json
-+ SHOW=$'\nProgram Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk\nOwner: BPFLoaderUpgradeab1e11111111111111111111111\nProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX\nAuthority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A\nLast Deployed In Slot: 532112510\nData Length: 45112 (0xb038) bytes\nBalance: 0.116608875 SOL'
++ SHOW=$'\nProgram Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk\nOwner: BPFLoaderUpgradeab1e11111111111111111111111\nProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX\nAuthority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A\nLast Deployed In Slot: 532140871\nData Length: 55352 (0xd838) bytes\nBalance: 0.142976875 SOL'
++ printf '%s\n' $'\nProgram Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk\nOwner: BPFLoaderUpgradeab1e11111111111111111111111\nProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX\nAuthority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A\nLast Deployed In Slot: 532140871\nData Length: 55352 (0xd838) bytes\nBalance: 0.142976875 SOL'
 
 Program Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
 Owner: BPFLoaderUpgradeab1e11111111111111111111111
 ProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX
 Authority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
-Last Deployed In Slot: 532112510
-Data Length: 45112 (0xb038) bytes
-Balance: 0.116608875 SOL
-+ printf '%s\n' $'\nProgram Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk\nOwner: BPFLoaderUpgradeab1e11111111111111111111111\nProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX\nAuthority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A\nLast Deployed In Slot: 532112510\nData Length: 45112 (0xb038) bytes\nBalance: 0.116608875 SOL'
-++ printf '%s\n' $'\nProgram Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk\nOwner: BPFLoaderUpgradeab1e11111111111111111111111\nProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX\nAuthority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A\nLast Deployed In Slot: 532112510\nData Length: 45112 (0xb038) bytes\nBalance: 0.116608875 SOL'
+Last Deployed In Slot: 532140871
+Data Length: 55352 (0xd838) bytes
+Balance: 0.142976875 SOL
+++ printf '%s\n' $'\nProgram Id: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk\nOwner: BPFLoaderUpgradeab1e11111111111111111111111\nProgramData Address: GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX\nAuthority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A\nLast Deployed In Slot: 532140871\nData Length: 55352 (0xd838) bytes\nBalance: 0.142976875 SOL'
 ++ awk '-F: *' '/Authority:/ {print $2}'
 ++ tr -d '[:space:]'
 ++ tail -1
