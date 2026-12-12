@@ -227,45 +227,48 @@ If the image set gains a v3 image, `qubit-upgrade.yml` finishes this in one run 
 `ci/UPGRADE_VERDICT.txt`. Until then the honest claim stays where the measurement puts it: **deterministic and
 reproducible, deployed and unverified.**
 
-## The program's icon: content-addressed, written by the CLI
+## The program's icon: written, once
 
-Explorer shows a program's **name** from `security.txt` (on chain here) but its **icon** from a Program Metadata
-Program account with seed `metadata`. Two different mechanisms, and the second one deserves a note about how it is
-done, because the obvious way is wrong.
+Explorer takes the icon beside a program's name from a Program Metadata Program account with seed `metadata`, not
+from `security.txt` — that format has no `logo` field. The account was created on **2026-12-10**:
 
-Building the instruction by hand was tried and devnet rejected it at simulation:
+```
+metadata account  GDsa7bA7XbaBTwSM5eBRSigJb5suARps25N9qr2TnMpt
+program           1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+seed              metadata
+authority         92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
+```
+
+The payload is `programs/qubit-programs/metadata.json`, and the logo is an **IPFS CID**:
+
+```
+ipfs://bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm
+```
+
+Content-addressed rather than a path in a repository: the image cannot be swapped underneath the program, and it does
+not depend on a deployment still existing. The gateway URL in `metadata.json` is a convenience for renderers that do
+not speak `ipfs://`; the CID is the identity. (The CID is recorded as supplied — it was written from an environment
+that could not fetch the gateway, so the image itself is not verified from here.)
+
+### Why the CLI wrote it and not this application
+
+The `/program` page originally offered a button that built the instruction by hand. Devnet rejected it:
 
 ```
 Program ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S failed:
   An account does not have enough lamports to be rent-exempt
 ```
 
-The reason is in PMP's own source: `initialize` documents that the metadata account "must be a PDA derived from the
-program ID and the seed" and "must have lamports (pre-funded account)". PMP does not create or size it. The correct
-sequence is fund the PDA, `allocate` (the step that assigns and sizes through `invoke_signed`), then `initialize`.
-Hand-rolling that is a bad idea for an account that can be created **once** and never updated — a wrong guess is
-permanent for this program id.
+PMP's own source explains why. `initialize` documents that the metadata account "must be a PDA derived from the
+program ID and the seed" and "must have lamports (pre-funded account)", and `allocate` only ever creates
+`Buffer::LEN` bytes — the rest arrives through `extend`, with sizes taken from Rust `size_of` constants. The real
+sequence is **fund → allocate → extend → initialize**, four instructions.
 
-So the payload lives in `programs/qubit-programs/metadata.json` and the official CLI does the three steps:
-
-```bash
-npx @solana-program/program-metadata@latest write metadata \
-  1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk \
-  programs/qubit-programs/metadata.json \
-  --rpc https://api.devnet.solana.com \
-  --keypair <authority-keypair.json>
-```
-
-The logo is an **IPFS CID**, not a URL to a file in this repository:
-
-```
-ipfs://bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm
-```
-
-That is the right shape for this field: content-addressed, so the image cannot be swapped underneath the program,
-and independent of whether a deployment is still up. The gateway in `metadata.json` is a convenience for renderers
-that do not speak `ipfs://`; the CID is the identity. (This file was written where the Pinata gateway could not be
-fetched, so the image itself is unverified from here — the CID is recorded as given.)
+That account can be created **once**: its address is derived from the program id and PMP has no update path for an
+inline document. Building those four instructions in a browser, untested, against a one-shot account is how a program
+permanently loses its icon. The official CLI was used instead — the same code path the protocol's authors maintain —
+and the page now does what it can verify: derives the address, reads whether the account exists, links it on
+Explorer, and hands over the command with a copy button.
 
 ## security.txt: on chain, by the other mechanism
 
