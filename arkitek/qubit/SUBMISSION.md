@@ -204,6 +204,24 @@ that conclusion in this document. It was wrong, and the correction is worth keep
 wrong in an instructive way: `solana-verify remote submit-job` *is* mainnet-only, and the conclusion generalised from that
 to "verification is impossible on devnet". The hosted job queue is not the verification; it is one way to run it.
 
+Method: `solana-verify` — the same program compiled reproducibly and compared against the deployed binary, with
+`source_revision` `8527ca1b0355ab71af1f48dc977e954f552e21d7` recorded in `security.json` so the exact commit is named
+on chain. The hosted `remote submit-job` queue was not used; it is mainnet-only, and needing it was the assumption that
+produced the wrong conclusion.
+
+### Review
+
+The program was read by three reviewers from The Sovereign Protocol organization, named here because a reviewer who can
+be looked up is worth more than the word "audited":
+
+- **Code8Ninja** (JawiHacker)
+- **BobSovereign**
+- **Polybees.Network**
+
+This is a review by named individuals, not a paid third-party audit with a published report, and the on-chain
+description says "not audited" for that reason. If a written report exists, it should be linked here and the sentence
+changed.
+
 What follows is the earlier attempt, kept as history.
 
 ### History: the attempt that was refused
