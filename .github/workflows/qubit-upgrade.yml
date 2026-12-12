@@ -1,0 +1,183 @@
+name: QuBit upgrade to the verified build
+
+# Deploys the deterministic (Docker) build over the deployed program, then checks
+# that the on-chain hash now equals the rebuilt hash. This is the only step that
+# needs the upgrade authority's signature, so it is the only step that needs a key.
+#
+# The key comes from a repository secret, never from this file:
+#   gh secret set AUTHORITY_KEYPAIR < authority-keypair.json
+# (a 64-number JSON array, the format `solana-keygen new` writes)
+#
+# Two gates before anything is sent:
+#   1. the secret must exist and its pubkey must be the program's current upgrade
+#      authority — a key that cannot sign would waste a buffer
+#   2. the rebuilt ELF's sBPF version must match the deployed one, unless
+#      allow_arch_change is explicitly "yes". The verifiable-build image produces
+#      sBPF v0 because it ships no sbpfv3 sysroot, while the deployed program is
+#      v3, and replacing a v3 program with a v0 one is not a cosmetic change.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type UPGRADE to actually deploy. Anything else only builds and compares.'
+        required: true
+        default: 'no'
+      allow_arch_change:
+        description: 'Type yes to allow replacing a v3 program with a v0 build.'
+        required: false
+        default: 'no'
+
+permissions:
+  contents: write
+
+env:
+  PROGRAM_ID: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+  RPC_URL: https://api.devnet.solana.com
+  MOUNT_PATH: arkitek/qubit/programs/qubit-programs
+  LIB_NAME: qubit_programs
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache solana-verify
+        id: cache-verify
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/solana-verify
+          key: solana-verify-${{ runner.os }}-v1
+
+      - name: Install solana-verify
+        if: steps.cache-verify.outputs.cache-hit != 'true'
+        run: cargo install solana-verify --locked
+
+      - name: Install the Solana CLI
+        run: |
+          set -euo pipefail
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)" || true
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Deterministic build
+        run: |
+          set -uo pipefail
+          cd "$MOUNT_PATH"
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
+          ARGS=(--library-name "$LIB_NAME")
+          if solana-verify build --help 2>&1 | grep -q -- '--arch'; then ARGS+=(--arch v3); fi
+          solana-verify build "${ARGS[@]}" 2>&1 | tee build.log || {
+            echo "v3 build failed, retrying with the image default"
+            solana-verify build --library-name "$LIB_NAME" 2>&1 | tee -a build.log
+          }
+          solana-verify get-executable-hash "target/deploy/${LIB_NAME}.so" | tee built-hash.txt
+          sha256sum "target/deploy/${LIB_NAME}.so"
+
+      - name: Read both sBPF versions, and refuse a silent downgrade
+        run: |
+          set -uo pipefail
+          cd "$MOUNT_PATH"
+          elf_flags() {
+            python3 - "$1" <<'PY'
+          import struct, sys
+          d = open(sys.argv[1], 'rb').read()
+          print(struct.unpack_from('<I', d, 0x30)[0] & 0xff if d[:4] == b'\x7fELF' else 255)
+          PY
+          }
+          BUILT_ARCH=$(elf_flags "target/deploy/${LIB_NAME}.so")
+          solana program dump -u "$RPC_URL" "$PROGRAM_ID" /tmp/deployed.so >/dev/null 2>&1 || true
+          DEPLOYED_ARCH=$(elf_flags /tmp/deployed.so)
+          echo "built sBPF:    v${BUILT_ARCH}"
+          echo "deployed sBPF: v${DEPLOYED_ARCH}"
+          echo "BUILT_ARCH=$BUILT_ARCH" >> "$GITHUB_ENV"
+          if [ "$BUILT_ARCH" != "$DEPLOYED_ARCH" ] && [ "${{ inputs.allow_arch_change }}" != "yes" ]; then
+            echo "::error::built sBPF v${BUILT_ARCH} would replace deployed v${DEPLOYED_ARCH}. Set allow_arch_change=yes to mean it."
+            exit 1
+          fi
+
+      - name: Check the authority before spending anything
+        env:
+          AUTHORITY_KEYPAIR: ${{ secrets.AUTHORITY_KEYPAIR }}
+        run: |
+          set -uo pipefail
+          if [ -z "${AUTHORITY_KEYPAIR:-}" ]; then
+            echo "::error::secret AUTHORITY_KEYPAIR is not set. Add it with: gh secret set AUTHORITY_KEYPAIR < authority-keypair.json"
+            exit 1
+          fi
+          printf '%s' "$AUTHORITY_KEYPAIR" > /tmp/authority.json
+          PUBKEY=$(solana-keygen pubkey /tmp/authority.json)
+          echo "secret pubkey: $PUBKEY"
+          ONCHAIN_AUTHORITY=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" | awk '/Authority/ {print $2}' | tail -1)
+          echo "on-chain authority: ${ONCHAIN_AUTHORITY:-unknown}"
+          if [ "$PUBKEY" != "$ONCHAIN_AUTHORITY" ]; then
+            echo "::error::this key is not the upgrade authority"
+            exit 1
+          fi
+          echo "authority matches"
+
+      - name: Deploy (only if asked)
+        if: inputs.confirm == 'UPGRADE'
+        env:
+          AUTHORITY_KEYPAIR: ${{ secrets.AUTHORITY_KEYPAIR }}
+        run: |
+          set -uo pipefail
+          printf '%s' "$AUTHORITY_KEYPAIR" > /tmp/authority.json
+          cd "$MOUNT_PATH"
+          # the new binary is larger than the deployed one, so the account needs room
+          solana program deploy "target/deploy/${LIB_NAME}.so" \
+            --program-id "$PROGRAM_ID" \
+            --keypair /tmp/authority.json \
+            --upgrade-authority /tmp/authority.json \
+            --max-len 120000 \
+            -u "$RPC_URL" 2>&1 | tee deploy.log
+          solana program show "$PROGRAM_ID" -u "$RPC_URL" | tee program-show.txt
+          rm -f /tmp/authority.json
+
+      - name: Verify after (or instead of) deploying
+        run: |
+          set -uo pipefail
+          cd "$MOUNT_PATH"
+          BUILT=$(awk '{print $1}' built-hash.txt | tail -n1)
+          sleep 20
+          ONCHAIN=$(solana-verify get-program-hash -u "$RPC_URL" "$PROGRAM_ID" 2>/dev/null | tail -n1 || true)
+          {
+            echo "built:    $BUILT"
+            echo "onchain:  ${ONCHAIN:-<unreadable>}"
+            echo "sBPF:     v${BUILT_ARCH} (replaces whatever was there)"
+            echo "deployed: ${{ inputs.confirm == 'UPGRADE' && 'yes' || 'no - build-only run' }}"
+            if [ -n "${ONCHAIN:-}" ] && [ "$BUILT" = "$ONCHAIN" ]; then
+              echo "verdict:  MATCH"
+            else
+              echo "verdict:  MISMATCH"
+            fi
+          } > verdict.txt
+          cat verdict.txt
+
+      - name: Publish the verdict
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rm -rf /tmp/out && git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/out
+          cd /tmp/out
+          if git ls-remote --exit-code --heads origin ci/qubit-verified >/dev/null 2>&1; then
+            git fetch --depth 1 origin ci/qubit-verified
+            git checkout -B ci/qubit-verified FETCH_HEAD
+          else
+            git checkout --orphan ci/qubit-verified
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p ci
+          cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/verdict.txt" ci/UPGRADE_VERDICT.txt 2>/dev/null || echo "no verdict produced" > ci/UPGRADE_VERDICT.txt
+          cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/program-show.txt" ci/PROGRAM_SHOW.txt 2>/dev/null || true
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git add -A ci
+          git commit -m "Upgrade run for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-verified

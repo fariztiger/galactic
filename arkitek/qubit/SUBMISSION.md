@@ -154,6 +154,30 @@ Two further facts, so nobody reads more into the table than is there:
 - The verified badge is unavailable on devnet regardless: `solana-verify remote submit-job` is mainnet-only.
   A devnet program can be *checked*, which is what the workflow does, but not *badged*.
 
+## What it would take to finish the verified build
+
+Everything is in place except one signature. `.github/workflows/qubit-upgrade.yml` builds the program in the
+verifiable image, checks that the key it is given really is the upgrade authority, deploys over the program, and
+then re-measures the on-chain hash:
+
+```
+gh secret set AUTHORITY_KEYPAIR < authority-keypair.json
+gh workflow run qubit-upgrade.yml -f confirm=UPGRADE -f allow_arch_change=yes
+```
+
+Two gates exist because the last mile is not cosmetic:
+
+- **sBPF version.** The verifiable image ships no `sbpfv3` sysroot, so it builds **v0**; the deployed program is
+  **v3**. Replacing one with the other changes more than a hash, so it refuses unless `allow_arch_change=yes` is
+  passed deliberately. This is measured from both ELFs in the run, not assumed.
+- **Which key.** The workflow prints the secret's pubkey and the program's current upgrade authority and stops if
+  they differ, so a wrong key cannot burn a buffer.
+
+And the honest bound on the outcome: even with a byte-identical deployment, Explorer will still say **Program Not
+Verified**, because that badge comes from a verification PDA written by `solana-verify remote submit-job`, which is
+mainnet-only. What a matching hash proves is narrower and real: *these bytes were rebuilt from this source by a
+pinned image, and they are the bytes running on devnet.* That is what `ci/UPGRADE_VERDICT.txt` records.
+
 ## security.txt: on chain, by the other mechanism
 
 There are two ways to publish one, and this submission ran into the difference between them.
