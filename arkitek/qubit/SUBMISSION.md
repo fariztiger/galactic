@@ -227,34 +227,39 @@ If the image set gains a v3 image, `qubit-upgrade.yml` finishes this in one run 
 `ci/UPGRADE_VERDICT.txt`. Until then the honest claim stays where the measurement puts it: **deterministic and
 reproducible, deployed and unverified.**
 
-## The program's icon: the "security" document, not "metadata"
+## Program documents on chain: name, icon, and the IDL
 
 Explorer renders a program's name, description and icon from a Program Metadata Program account whose seed is
-`security` — a JSON document of the same shape as the binary `security.txt` format, which itself has no `logo` field.
-The docs for the program say so directly: use "`security` as seed instead of `idl`", "this is useful to show name,
-description and icon of your program in the Solana Explorer".
+`security` — a JSON document shaped like the binary `security.txt` format, which itself has no `logo` field. PMP's
+docs say it plainly: use "`security` as seed instead of `idl`", and "this is useful to show name, description and icon
+of your program in the Solana Explorer".
 
-An earlier attempt wrote the seed `metadata` instead. That account exists —
+Both documents were written on **2026-12-10**:
 
 ```
-metadata account  GDsa7bA7XbaBTwSM5eBRSigJb5suARps25N9qr2TnMpt
-program           1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
-seed              metadata
-authority         92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
+seed      security  Fz7qgLdszekcwAnTfnVgM49DRTcuf7cfUDnepczLmmnt   security.json
+seed      idl       FUBBWQUTPhkYkRCBnvkNV7As6rUUMXUmgJEb3JgoDmS4   idl/qubit_programs.json
+seed      metadata  GDsa7bA7XbaBTwSM5eBRSigJb5suARps25N9qr2TnMpt   metadata.json  (arbitrary data)
+program             1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+authority           92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
 ```
 
-— and it is legitimate storage for arbitrary program data, but it is not the document Explorer reads for the icon.
-The correct payload is `programs/qubit-programs/security.json`:
+The `security` document carries the name, the description, the contact, and the logo. The `idl` document is what lets
+Explorer's **Program IDL** tab decode this program's instructions and accounts instead of showing raw bytes. The
+`metadata` account was written first, before the docs made clear that the icon comes from `security`; it is legitimate
+storage for arbitrary program-level data, and it is not the document Explorer reads for the icon.
 
 ```sh
 npx @solana-program/program-metadata@latest write security \
-  1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk \
-  programs/qubit-programs/security.json \
-  --rpc https://api.devnet.solana.com \
-  --keypair <authority-keypair.json>
+  1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk programs/qubit-programs/security.json \
+  --rpc https://api.devnet.solana.com --keypair <authority-keypair.json>
+
+npx @solana-program/program-metadata@latest write idl \
+  1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk programs/qubit-programs/idl/qubit_programs.json \
+  --rpc https://api.devnet.solana.com --keypair <authority-keypair.json>
 ```
 
-Its `logo` is an IPFS CID rather than a path in this repository:
+The logo is an IPFS CID rather than a path in this repository:
 
 ```
 ipfs://bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm
@@ -262,9 +267,9 @@ ipfs://bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm
 
 Content-addressed, so the image cannot be swapped underneath the program and does not depend on a deployment still
 existing. The gateway URL in the JSON is a convenience for renderers that do not speak `ipfs://`; the CID is the
-identity. The gateway was checked by hand and serves the image.
+identity, and the gateway was checked by hand and serves the image.
 
-### Why the CLI writes it, and the page does not
+### Why the CLI writes these, and the page does not
 
 The `/program` page originally offered a button that built the instruction by hand. Devnet rejected it:
 
@@ -276,7 +281,7 @@ Program ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S failed:
 PMP's source explains why: `initialize` requires a PDA that is "pre-funded", `allocate` only ever creates
 `Buffer::LEN` bytes, and the rest arrives through `extend`, with sizes taken from Rust `size_of` constants — the real
 sequence is **fund → allocate → extend → initialize**. A metadata account is single-shot too: its address is derived
-from the program id, and getting an encoding wrong is permanent.
+from the program id and the seed, and getting an encoding wrong is permanent.
 
 So the page does what it can verify instead: it derives the address for the seed it names, reads whether that account
 exists, links it on Explorer, and hands over the command with a copy button.
