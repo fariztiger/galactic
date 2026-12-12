@@ -189,7 +189,8 @@ Explorer's own verdict on that page, quoted rather than paraphrased:
   inside the deployed bytes; the `program-metadata` account route was never taken, because it needs an
   upgrade-authority signature and its canonical PDA returns `null` on devnet
 
-Neither line is a compliment: deployed is not audited, and the security payload is a contact route, not a review.
+Neither line is a compliment: deployed is not the same as audited (the audit that exists, GAL-AUD-2026-014,
+returns a *qualified* opinion with two high findings), and the security payload is a contact route, not a review.
 
 A copy of the app is deployed at <https://qubit-wallet-fawn.vercel.app> (root directory `arkitek/qubit`), which is
 

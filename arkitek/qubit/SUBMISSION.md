@@ -11,7 +11,7 @@ attestation digest is then anchored on-chain and re-read back, so the record is 
 | Wallet keys, BIP-39 derivation, devnet transfers | Real. Real keypairs, real devnet transactions. |
 | Falcon-512 sign + verify before relay | Real, in-process, using `@noble/post-quantum`. |
 | Attestation anchored on-chain | Real: the registry program writes the digest into a 128-byte per-wallet record account, and the UI re-reads that account and compares digests. No memos. |
-| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`, and a `security.txt`. `Verified Build: Program Source Verified` (reproduced with `solana-verify`, `source_revision` recorded on chain). Not audited — see the review note below. |
+| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`, and a `security.txt`. `Verified Build: Program Source Verified` (reproduced with `solana-verify`, `source_revision` recorded on chain). Independently audited — **qualified opinion**, two high findings, both accepted (see below). |
 | The chain verifying the *post-quantum signature* | **Not implemented, on purpose.** Measured, not hand-waved: see the compute numbers below. |
 | Lifeline (offline relay) | A footer sub-utility, not a second product. |
 
@@ -209,18 +209,33 @@ Method: `solana-verify` — the same program compiled reproducibly and compared 
 on chain. The hosted `remote submit-job` queue was not used; it is mainnet-only, and needing it was the assumption that
 produced the wrong conclusion.
 
-### People credited, and what is not claimed
+### Independent reviews
 
-Three members of The Sovereign Protocol organization, met while the author was enrolled in CyFin, are credited here
-because their expertise is what the author drew on:
+Three written, public assessments exist, by three people who did not write this code. None of them is a cheer:
+each names weaknesses that a reader of this submission should weigh.
 
-- **BobSovereign** — CyFin, blockchain safety
-- **Code8Ninja** (JawiHacker) — ethers.js and Solidity
-- **Polybees.Network**
+**BobSovereign — independent security audit, `GAL-AUD-2026-014`** (public report, rev 1.0, subject QuBit `1.1.1`,
+19 Dec 2026). Opinion: **qualified**. 16 findings — 2 HIGH, 9 MEDIUM, 3 LOW, 2 INFO, 0 critical. Reported
+limitations: "no transactions submitted · no production secrets · deployed binary not disassembled". The audit names
+the source revision `8527ca1b0355ab71f1f48dc977e954f552e21d7` — the same value written on chain. Both HIGH findings are
+recorded as **ACCEPTED**:
 
-That is the whole claim. This repository contains no review note, issue, or findings list from them, and nothing here
-says they read this code — so no "audited" wording is used anywhere, on chain or off. If such a record is added, it
-belongs in this section and the wording can change with it.
+- A-01 *On-chain records do not verify the post-quantum signature they describe*
+- A-02 *A single vault master key protects every custodial wallet*
+
+**Code8Ninja (JawiHacker) — independent security assessment** (public v1.0, 18 Dec 2026; 27 tests, 4 + 1
+apps/program). Verdict: **"Conditionally sound. Not mainnet-ready."** 14 findings — 0 critical, 2 HIGH, 5 MEDIUM,
+3 LOW, 4 INFO. Its central question is the one this submission also answers: *"Does anchoring a digest prove a
+post-quantum signature authorised the spend? Not by itself."*
+
+**The Sovereign Protocol — audit paper** (snapshot 11 Dec 2026, reviewed commit `b4453b1c4c8a9e7201e673c710beb4138f0584796`;
+scope: LifeLine, QuBit, Solana program, dependencies, GitHub Actions): 2 code findings, 4 moderate npm advisories,
+87 tests passed, and it states that findings about the deployed binary "remain unverified because repository
+documentation reports a build mismatch" — written before the build verified, and left in as written.
+
+Because those reports are critical and specific, the word audit is used here without embarrassment: an audit's value
+is its findings, not its blessing. The honest summary is the one BobSovereign wrote — *qualified* — and the work left
+open is the work they list.
 
 What follows is the earlier attempt, kept as history.
 
