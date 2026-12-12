@@ -29,25 +29,67 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Read the security account
+      - name: Read the security account, and the deployed binary
         run: |
           set -uo pipefail
-          mkdir -p /tmp/pmp && cd /tmp/pmp
-          npm init -y >/dev/null 2>&1
-          npm install --silent @solana-program/program-metadata@0.11.0 >/dev/null 2>&1
           {
             echo "program: $PROGRAM_ID"
             echo "rpc:     $RPC_URL"
             echo "read at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "--- decoded security metadata ---"
-            npx program-metadata read security "$PROGRAM_ID" --rpc "$RPC_URL" 2>&1 || echo "(read failed; see above)"
-            echo "--- raw account ---"
+            echo
+            echo "--- program-metadata security PDA (Fz7qgLds...) ---"
             curl -s -X POST "$RPC_URL" -H 'Content-Type: application/json' \
-              -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["Fz7qgLdszekcwAnTfnVgM49DRTcuf7cfUDnepczLmmnt",{"encoding":"base64"}]}' \
-              | head -c 1200
+              -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["Fz7qgLdszekcwAnTfnVgM49DRTcuf7cfUDnepczLmmnt",{"encoding":"base64"}]}'
+            echo
+            echo "--- program account ---"
+            curl -s -X POST "$RPC_URL" -H 'Content-Type: application/json' \
+              -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["'"$PROGRAM_ID"'",{"encoding":"base64"}]}'
             echo
           } > security-check.txt
-          cat security-check.txt
+
+      - name: Inspect the deployed ELF for an embedded security.txt
+        run: |
+          set -uo pipefail
+          node - <<'JS' >> security-check.txt
+          const RPC = process.env.RPC_URL;
+          const PROGRAM = process.env.PROGRAM_ID;
+          const DATA = 'GTSzuYvZ4qSTHS37D6pK5k4cFTvCdbApE4gYeyg3yMUK'; // programdata
+          const crypto = require('crypto');
+
+          async function rpc(method, params) {
+            const res = await fetch(RPC, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+            });
+            return (await res.json()).result;
+          }
+
+          (async () => {
+            const info = await rpc('getAccountInfo', [DATA, { encoding: 'base64' }]);
+            if (!info || !info.value) {
+              console.log('programdata: NOT FOUND');
+              return;
+            }
+            const raw = Buffer.from(info.value.data[0], 'base64');
+            console.log('');
+            console.log('--- deployed executable ---');
+            console.log('programdata:', DATA);
+            console.log('account bytes:', raw.length);
+            // BPFLoaderUpgradeable ProgramData header is 45 bytes
+            const elf = raw.subarray(45);
+            console.log('elf bytes:', elf.length);
+            console.log('sha256(elf):', crypto.createHash('sha256').update(elf).digest('hex'));
+            const text = elf.toString('latin1');
+            console.log('contains "security.txt":', text.includes('security.txt'));
+            console.log('contains "tigerhyip@gmail.com":', text.includes('tigerhyip@gmail.com'));
+            console.log('contains "QuBit":', text.includes('QuBit'));
+            console.log('contains "Qubit:spend-approval":', text.includes('Qubit:spend-approval'));
+            const i = text.indexOf('SECURITY');
+            if (i >= 0) console.log('first SECURITY marker at offset', i);
+          })().catch((e) => console.log('inspect failed:', e.message));
+          JS
+          tail -20 security-check.txt
 
       - name: Publish to ci/qubit-verified
         env:
