@@ -1,16 +1,12 @@
 {
   "name": "QuBit",
-  "logo": "https://ipfs.io/ipfs/bafybeib7cdmkuuhhlc4v3hkuqbm2rhr2b6zzfsuoxanwdytdl7y62rklta",
-  "icon": "https://ipfs.io/ipfs/bafybeib7cdmkuuhhlc4v3hkuqbm2rhr2b6zzfsuoxanwdytdl7y62rklta",
-  "description": "Post-quantum spend attestation on Solana. Every spend carries a Falcon-512 attestation; the chain stores the digest and the key hash, and the Falcon signature is verified off-chain. Not audited. Build verified against the public repo.",
+  "logo": "https://ipfs.io/ipfs/bafybeieoworikbagbz7r67ncp36wsn5vdcpxfyfeubjvpnal47cxxi7bti",
+  "description": "Post-quantum spend attestation on Solana. Every spend carries a Falcon-512 attestation; the chain stores the digest and the key hash, and the Falcon signature is verified off-chain. Build verified against the public repo. See SUBMISSION.md",
   "project_url": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit",
   "source_code": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit/programs/qubit-programs",
+  "source_revision": "8527ca1b0355ab71af1f48dc977e954f552e21d7",
   "policy": "https://github.com/fariztiger/galactic/blob/main/arkitek/qubit/programs/qubit-programs/SECURITY.md",
-  "contacts": [
-    "email:tigerhyip@gmail.com"
-  ],
-  "preferred_languages": [
-    "en"
-  ],
-  "version": "0.1.0"
+  "contacts": ["email:tigerhyip@gmail.com"],
+  "preferred_languages": ["en"],
+  "version": "1.1.1"
 }

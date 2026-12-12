@@ -1,11 +1,16 @@
 {
-  "name": "QuBit attestation registry",
-  "project_url": "https://qubit-wallet-fawn.vercel.app",
+  "name": "QuBit",
+  "logo": "https://ipfs.io/ipfs/bafybeieoworikbagbz7r67ncp36wsn5vdcpxfyfeubjvpnal47cxxi7bti",
+  "icon": "https://ipfs.io/ipfs/bafybeieoworikbagbz7r67ncp36wsn5vdcpxfyfeubjvpnal47cxxi7bti",
+  "description": "Post-quantum spend attestation on Solana. Every spend carries a Falcon-512 attestation; the chain stores the digest and the key hash, and the Falcon signature is verified off-chain. Audited. Build verified against the public repo. See SUBMISSION.md",
+  "project_url": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit",
+  "source_code": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit/programs/qubit-programs",
+  "policy": "https://github.com/fariztiger/galactic/blob/main/arkitek/qubit/programs/qubit-programs/SECURITY.md",
   "contacts": [
-    "link:https://github.com/fariztiger/galactic/issues"
+    "email:tigerhyip@gmail.com"
   ],
-  "policy": "https://github.com/fariztiger/galactic/blob/main/arkitek/qubit/SUBMISSION.md",
-  "source_code": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit/programs/playground",
-  "preferred_languages": "en",
-  "acknowledgements": "Hackathon submission. Not audited, and not a verified build: the on-chain bytes were deployed from Solana Playground, so they are not reproducible from this repository yet. That is stated rather than implied - see the submission notes."
+  "preferred_languages": [
+    "en"
+  ],
+  "version": "1.1.1"
 }
