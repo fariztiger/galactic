@@ -62,6 +62,9 @@ jobs:
           set -euo pipefail
           sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)" || true
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          # every CLI command wants a default signer, even the ones that only read
+          solana-keygen new --no-bip39-passphrase --silent --force -o "$HOME/.config/solana/id.json" >/dev/null 2>&1 || true
 
       # Runs before the Docker build: a wrong or missing key should cost 30 seconds,
       # not five minutes of compiling. Everything it learns goes to a file the last
@@ -111,7 +114,8 @@ jobs:
           PUBKEY=$(solana-keygen pubkey /tmp/authority.json 2>&1) || fail "solana-keygen could not read the keypair: $PUBKEY"
           report "secret pubkey: $PUBKEY"
 
-          SHOW=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" 2>&1)
+          # read-only, but the CLI still insists on a keypair; hand it the one we already have
+          SHOW=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" -k /tmp/authority.json 2>&1)
           printf '%s\n' "$SHOW" >> authority-check.txt
           ONCHAIN=$(printf '%s\n' "$SHOW" | awk -F': *' '/Upgrade Authority/ {print $2}' | tr -d '[:space:]' | tail -1)
           report "on-chain authority: ${ONCHAIN:-<could not read>}"
@@ -173,7 +177,7 @@ jobs:
             --upgrade-authority /tmp/authority.json \
             --max-len 120000 \
             -u "$RPC_URL" 2>&1 | tee deploy.log
-          solana program show "$PROGRAM_ID" -u "$RPC_URL" | tee program-show.txt
+          solana program show "$PROGRAM_ID" -u "$RPC_URL" -k /tmp/authority.json | tee program-show.txt
           rm -f /tmp/authority.json
 
       - name: Verify after (or instead of) deploying
