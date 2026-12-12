@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, PublicKey, Transaction } from "@solana/web3.js";
 import type { Address } from "@solana/kit";
 import { ProgramInteract } from "@/components/program-interact";
+import { ProgramMetadata } from "@/components/program-metadata";
 
 const RPC = "https://api.devnet.solana.com";
 const CLUSTER = "devnet";
@@ -448,6 +449,21 @@ export default function ProgramPage() {
           cluster={CLUSTER}
           connected={connected}
           onConnect={setConnected}
+        />
+
+        <ProgramMetadata
+          program={program}
+          rpc={RPC}
+          cluster={CLUSTER}
+          wallet={connected}
+          onConnect={() => {
+            const provider = phantom();
+            if (!provider) return;
+            void provider
+              .connect()
+              .then(({ publicKey }) => setConnected(publicKey.toBase58()))
+              .catch(() => {});
+          }}
         />
       </div>
     </div>
