@@ -259,6 +259,16 @@ npx @solana-program/program-metadata@latest write idl \
   --rpc https://api.devnet.solana.com --keypair <authority-keypair.json>
 ```
 
+**Confirmed in Explorer**: the program page now shows the icon, the name **QuBit**, and the version `0.1.0`, and the
+Program IDL tab reads `Anchor 0.30.1 (version 0.1.0)` — so the `security` and `idl` documents are being read, not just
+written.
+
+Two details decided whether the icon appeared, and neither is obvious from the docs:
+
+- every URL in the document must be a **plain URL**; wrapping one in markdown link syntax (`[text](url)`) silently
+  makes it unusable
+- the image should be **square**; a tall poster that happens to serve correctly still renders as the placeholder
+
 The logo is an IPFS CID rather than a path in this repository:
 
 ```
