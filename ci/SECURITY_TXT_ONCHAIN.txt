@@ -1,11 +1,21 @@
 program: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
 rpc:     https://api.devnet.solana.com
-read at: 2026-12-12T03:20:24Z
+read at: 2026-12-12T03:20:47Z
 
 --- program-metadata security PDA (Fz7qgLds...) ---
-{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126045},"value":null},"id":1}
+{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126143},"value":null},"id":1}
 
 --- program account ---
-{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126045},"value":{"data":["AgAAAOWlzSgbnmypfN/ZhDRRYvJO6X+pS4YPV2SDvk9+MWv+","base64"],"executable":true,"lamports":422300,"owner":"BPFLoaderUpgradeab1e11111111111111111111111","rentEpoch":18446744073709551615,"space":36}},"id":1}
+{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126144},"value":{"data":["AgAAAOWlzSgbnmypfN/ZhDRRYvJO6X+pS4YPV2SDvk9+MWv+","base64"],"executable":true,"lamports":422300,"owner":"BPFLoaderUpgradeab1e11111111111111111111111","rentEpoch":18446744073709551615,"space":36}},"id":1}
 
-programdata: NOT FOUND
+
+--- deployed executable ---
+programdata (derived from the program account): GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX
+account bytes: 45157
+elf bytes: 45112
+sha256(elf): 60b7ea9f2232c1238a3436839f2242b52efe6ac6dd85541f8d98760f2dbf7214
+contains "security.txt": false
+contains "tigerhyip@gmail.com": true
+contains "QuBit": true
+contains "Qubit:spend-approval": false
+contains "SECURITY.md": true
