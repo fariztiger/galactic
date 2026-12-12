@@ -182,3 +182,13 @@ The deployed program carries a `security.txt` compiled in by `solana_security_tx
 `security.json` at the repository root is the *other* mechanism — a `program-metadata` account — and was never
 written on chain: its canonical PDA returns `null`, because creating it needs an upgrade-authority signature. The
 file is kept because the command that would use it is documented, not because it is live.
+
+### Program metadata (icon)
+
+`programs/qubit-programs/metadata.json` holds the program's name, logo and description for the Program Metadata
+Program account that Explorer reads the icon from. The logo is an IPFS CID
+(`bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm`), so the image is content-addressed rather than
+tied to a repository path.
+
+It is published with the official CLI, not by hand — the account must be pre-funded and sized before `initialize`,
+and it can only be created once. See `SUBMISSION.md` for the command and for the attempt that established this.

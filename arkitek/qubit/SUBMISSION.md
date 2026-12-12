@@ -227,27 +227,45 @@ If the image set gains a v3 image, `qubit-upgrade.yml` finishes this in one run 
 `ci/UPGRADE_VERDICT.txt`. Until then the honest claim stays where the measurement puts it: **deterministic and
 reproducible, deployed and unverified.**
 
-## The program's icon: attempted, stopped, and why
+## The program's icon: content-addressed, written by the CLI
 
-Explorer shows a program's **name** from `security.txt` (which is on chain here) but its **icon** from a Program
-Metadata Program account with seed `metadata`. Those are different mechanisms, and the second one was attempted
-rather than assumed: the instruction was built in the browser from the generated client's own layout so Phantom
-could sign it, and devnet rejected it at simulation:
+Explorer shows a program's **name** from `security.txt` (on chain here) but its **icon** from a Program Metadata
+Program account with seed `metadata`. Two different mechanisms, and the second one deserves a note about how it is
+done, because the obvious way is wrong.
+
+Building the instruction by hand was tried and devnet rejected it at simulation:
 
 ```
 Program ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S failed:
   An account does not have enough lamports to be rent-exempt
 ```
 
-The cause is in the PMP program's own source, not in the encoding: `initialize` documents that the metadata account
-"must be a PDA derived from the program ID and the seed" and "must have lamports (pre-funded account)". PMP does not
-create it. The correct sequence is three instructions — fund the PDA, `allocate` (which is the step that assigns and
-sizes the account through `invoke_signed`), then `initialize` — and the middle one's optional-seed encoding could not
-be confirmed without spending a real one-shot write on it.
+The reason is in PMP's own source: `initialize` documents that the metadata account "must be a PDA derived from the
+program ID and the seed" and "must have lamports (pre-funded account)". PMP does not create or size it. The correct
+sequence is fund the PDA, `allocate` (the step that assigns and sizes through `invoke_signed`), then `initialize`.
+Hand-rolling that is a bad idea for an account that can be created **once** and never updated — a wrong guess is
+permanent for this program id.
 
-The account can be created exactly once, so guessing is not free. The panel was removed rather than shipped broken:
-the page no longer offers a button that cannot work, and this paragraph is the record of why. Nothing else in the
-submission depends on it.
+So the payload lives in `programs/qubit-programs/metadata.json` and the official CLI does the three steps:
+
+```bash
+npx @solana-program/program-metadata@latest write metadata \
+  1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk \
+  programs/qubit-programs/metadata.json \
+  --rpc https://api.devnet.solana.com \
+  --keypair <authority-keypair.json>
+```
+
+The logo is an **IPFS CID**, not a URL to a file in this repository:
+
+```
+ipfs://bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm
+```
+
+That is the right shape for this field: content-addressed, so the image cannot be swapped underneath the program,
+and independent of whether a deployment is still up. The gateway in `metadata.json` is a convenience for renderers
+that do not speak `ipfs://`; the CID is the identity. (This file was written where the Pinata gateway could not be
+fetched, so the image itself is unverified from here — the CID is recorded as given.)
 
 ## security.txt: on chain, by the other mechanism
 
