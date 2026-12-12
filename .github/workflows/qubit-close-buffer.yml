@@ -1,0 +1,62 @@
+name: QuBit close a stranded buffer
+
+# A failed deploy leaves its buffer account holding rent. This closes one, which
+# returns the lamports to the authority. Nothing else is touched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      buffer:
+        description: 'Buffer account address to close'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  RPC_URL: https://api.devnet.solana.com
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Solana CLI
+        run: |
+          set -euo pipefail
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)" || true
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Close it with the authority
+        env:
+          QUBIT_VERIFIED_SECRET: ${{ secrets.QUBIT_VERIFIED_SECRET }}
+        run: |
+          set -uo pipefail
+          printf '%s' "$QUBIT_VERIFIED_SECRET" > /tmp/authority.json
+          {
+            echo "buffer: ${{ inputs.buffer }}"
+            echo "authority: $(solana-keygen pubkey /tmp/authority.json)"
+            solana program close "${{ inputs.buffer }}" -u "$RPC_URL" -k /tmp/authority.json 2>&1 || true
+            echo "--- after ---"
+            solana program show "${{ inputs.buffer }}" -u "$RPC_URL" -k /tmp/authority.json 2>&1 || true
+          } | tee close.log
+
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rm -rf /tmp/out && git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/out
+          cd /tmp/out
+          if git ls-remote --exit-code --heads origin ci/qubit-verified >/dev/null 2>&1; then
+            git fetch --depth 1 origin ci/qubit-verified && git checkout -B ci/qubit-verified FETCH_HEAD
+          else
+            git checkout --orphan ci/qubit-verified && git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p ci && cp "$GITHUB_WORKSPACE/close.log" ci/BUFFER_CLOSE.txt
+          git config user.name "qubit-ci" && git config user.email "qubit-ci@users.noreply.github.com"
+          git add -A ci && git commit -m "Close buffer ${{ inputs.buffer }}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-verified
