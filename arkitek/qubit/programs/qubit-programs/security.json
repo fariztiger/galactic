@@ -1,7 +1,7 @@
 {
   "name": "QuBit",
-  "logo": "https://ipfs.io/ipfs/bafybeib7cdmkuuhhlc4v3hkuqbm2rhr2b6zzfsuoxanwdytdl7y62rklta",
-  "icon": "https://ipfs.io/ipfs/bafybeib7cdmkuuhhlc4v3hkuqbm2rhr2b6zzfsuoxanwdytdl7y62rklta",
+  "logo": "https://ipfs.io/ipfs/bafybeieoworikbagbz7r67ncp36wsn5vdcpxfyfeubjvpnal47cxxi7bti",
+  "icon": "https://ipfs.io/ipfs/bafybeieoworikbagbz7r67ncp36wsn5vdcpxfyfeubjvpnal47cxxi7bti",
   "description": "Post-quantum spend attestation on Solana. Every spend carries a Falcon-512 attestation; the chain stores the digest and the key hash, and the Falcon signature is verified off-chain. Audited. Build verified against the public repo. See SUBMISSION.md",
   "project_url": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit",
   "source_code": "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit/programs/qubit-programs",
@@ -12,5 +12,5 @@
   "preferred_languages": [
     "en"
   ],
-  "version": "0.1.0"
+  "version": "1.1.1"
 }
