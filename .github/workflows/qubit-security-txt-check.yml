@@ -107,7 +107,7 @@ jobs:
             git rm -rf . >/dev/null 2>&1 || true
           fi
           mkdir -p ci
-          cp /tmp/pmp/security-check.txt ci/SECURITY_TXT_ONCHAIN.txt
+          cp "${GITHUB_WORKSPACE}/security-check.txt" ci/SECURITY_TXT_ONCHAIN.txt
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
           git add ci/SECURITY_TXT_ONCHAIN.txt
