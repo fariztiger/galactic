@@ -139,9 +139,9 @@ reproducible. It just is not the binary that is deployed.
 | deployed on devnet | `4defda5b781d03667baa1ff49b4248df536fd9d76782f984d0838bd26fb497ab` | 45,112 B (ELF) |
 
 The gap has a mundane cause and an uncomfortable consequence. The deployed program was assembled in Solana
-Playground; the image builds its own default target, and the two are not the same bytes — the earliest pair
-measured was `ce1bf831…` at 50,952 B against `dd43a7cb…`, and after the security.txt rebuild below the pair
-moved to `2a1b5609…` against `4defda5b…`. Making the hashes agree means deploying the Docker-built binary over the
+Playground; the image builds its own default target, and the two are not the same bytes. Two pairs were measured
+before the upgrade attempt: `ce1bf831…` at 50,952 B against `dd43a7cb…`, and after the security.txt rebuild
+`2a1b5609…` against `4defda5b…`. Making the hashes agree means deploying the Docker-built binary over the
 deployed one — an upgrade signed by the upgrade authority — and that is deliberately not something this
 submission does on its own.
 

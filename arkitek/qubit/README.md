@@ -175,3 +175,10 @@ required:
 
 `/attest` and `/program` never call the server, so they work even if the database does not. `/` needs the API route; if PGlite cannot start in the function,
 that page now says so on screen instead of rendering blank.
+
+### security.txt
+
+The deployed program carries a `security.txt` compiled in by `solana_security_txt` (see `SUBMISSION.md`).
+`security.json` at the repository root is the *other* mechanism — a `program-metadata` account — and was never
+written on chain: its canonical PDA returns `null`, because creating it needs an upgrade-authority signature. The
+file is kept because the command that would use it is documented, not because it is live.
