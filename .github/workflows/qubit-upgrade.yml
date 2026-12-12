@@ -117,7 +117,7 @@ jobs:
           # read-only, but the CLI still insists on a keypair; hand it the one we already have
           SHOW=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" -k /tmp/authority.json 2>&1)
           printf '%s\n' "$SHOW" >> authority-check.txt
-          ONCHAIN=$(printf '%s\n' "$SHOW" | awk -F': *' '/Upgrade Authority/ {print $2}' | tr -d '[:space:]' | tail -1)
+          ONCHAIN=$(printf '%s\n' "$SHOW" | awk -F': *' '/Authority:/ {print $2}' | tr -d '[:space:]' | tail -1)
           report "on-chain authority: ${ONCHAIN:-<could not read>}"
 
           if [ "$PUBKEY" != "$ONCHAIN" ]; then
