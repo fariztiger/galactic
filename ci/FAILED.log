@@ -1,31 +1,31 @@
-commit: f52536be453c53ca14817a00bc1c3b5eff6e886f
-run:    https://github.com/fariztiger/galactic/actions/runs/48902039089
+commit: e7f4e349b153207cdeee7dca45a1eda1c50ade96
+run:    https://github.com/fariztiger/galactic/actions/runs/48902612079
 ---
 Mounting path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
 Workspace path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
 Found docker image for Solana version 3.0.0
 Unable to find image 'solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9' locally
 docker.io/solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9: Pulling from solanafoundation/solana-verifiable-build
-bb5849e93cbe: Pulling fs layer
 cf05a52c0235: Pulling fs layer
-63964a8518f5: Pulling fs layer
-ca513cad200b: Pulling fs layer
 c187b51b626e: Pulling fs layer
-ac1f5aa16bb5: Pulling fs layer
-eaefc35fd08c: Pulling fs layer
-7652c07e3694: Pulling fs layer
+bb5849e93cbe: Pulling fs layer
 7e79c14ed5a7: Pulling fs layer
+7652c07e3694: Pulling fs layer
+63964a8518f5: Pulling fs layer
+eaefc35fd08c: Pulling fs layer
+ac1f5aa16bb5: Pulling fs layer
+ca513cad200b: Pulling fs layer
+bb5849e93cbe: Download complete
 cf05a52c0235: Download complete
 63964a8518f5: Download complete
-ca513cad200b: Download complete
-bb5849e93cbe: Download complete
 eaefc35fd08c: Download complete
+ca513cad200b: Download complete
 cf05a52c0235: Pull complete
 ac1f5aa16bb5: Download complete
-7652c07e3694: Download complete
 c187b51b626e: Download complete
-63964a8518f5: Pull complete
+7652c07e3694: Download complete
 7e79c14ed5a7: Download complete
+63964a8518f5: Pull complete
 ca513cad200b: Pull complete
 c187b51b626e: Pull complete
 ac1f5aa16bb5: Pull complete
@@ -44,6 +44,7 @@ For example: SVB_DOCKER_MEMORY_LIMIT=2g SVB_DOCKER_CPU_LIMIT=2.
 Using container Rust toolchain: 1.86.0-x86_64-unknown-linux-gnu
     Updating crates.io index
  Downloading crates ...
+  Downloaded base64ct v1.0.1
   Downloaded base16ct v1.0.0
 error: failed to parse manifest at `/usr/local/cargo/registry/src/index.crates.io-6f17d22bba15001f/base16ct-1.0.0/Cargo.toml`
 
