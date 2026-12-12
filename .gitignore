@@ -24,3 +24,9 @@ dist-ssr
 *.sln
 *.sw?
 export/
+
+*keypair*.json
+target/
+
+authority*.json
+*keypair*.json
