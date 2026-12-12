@@ -170,13 +170,18 @@ jobs:
           set -uo pipefail
           printf '%s' "$QUBIT_VERIFIED_SECRET" > /tmp/authority.json
           cd "$MOUNT_PATH"
-          # the new binary is larger than the deployed one, so the account needs room
+          # The rebuilt binary is larger than the deployed one (51,368 vs 45,112), and
+          # `program deploy` will not grow the account: it has to be extended first.
+          echo "--- current size ---" | tee deploy.log
+          solana program show "$PROGRAM_ID" -u "$RPC_URL" -k /tmp/authority.json 2>&1 | tee -a deploy.log
+          echo "--- extend by 60000 bytes ---" | tee -a deploy.log
+          solana program extend "$PROGRAM_ID" 60000 -u "$RPC_URL" -k /tmp/authority.json 2>&1 | tee -a deploy.log || true
+          echo "--- deploy ---" | tee -a deploy.log
           solana program deploy "target/deploy/${LIB_NAME}.so" \
             --program-id "$PROGRAM_ID" \
             --keypair /tmp/authority.json \
             --upgrade-authority /tmp/authority.json \
-            --max-len 120000 \
-            -u "$RPC_URL" 2>&1 | tee deploy.log
+            -u "$RPC_URL" 2>&1 | tee -a deploy.log
           solana program show "$PROGRAM_ID" -u "$RPC_URL" -k /tmp/authority.json | tee program-show.txt
           rm -f /tmp/authority.json
 
@@ -220,6 +225,7 @@ jobs:
           cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/verdict.txt" ci/UPGRADE_VERDICT.txt 2>/dev/null || echo "no verdict produced" > ci/UPGRADE_VERDICT.txt
           cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/program-show.txt" ci/PROGRAM_SHOW.txt 2>/dev/null || true
           cp "${GITHUB_WORKSPACE}/authority-check.txt" ci/AUTHORITY_CHECK.txt 2>/dev/null || true
+          cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/deploy.log" ci/DEPLOY_LOG.txt 2>/dev/null || true
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
           git add -A ci
