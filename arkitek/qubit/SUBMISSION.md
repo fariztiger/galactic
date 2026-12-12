@@ -11,7 +11,7 @@ attestation digest is then anchored on-chain and re-read back, so the record is 
 | Wallet keys, BIP-39 derivation, devnet transfers | Real. Real keypairs, real devnet transactions. |
 | Falcon-512 sign + verify before relay | Real, in-process, using `@noble/post-quantum`. |
 | Attestation anchored on-chain | Real: the registry program writes the digest into a 128-byte per-wallet record account, and the UI re-reads that account and compares digests. No memos. |
-| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`, and a `security.txt`. Deployed and unattested by an auditor: not a verified build, not audited. |
+| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`, and a `security.txt`. `Verified Build: Program Source Verified` (reproduced with `solana-verify`, `source_revision` recorded on chain). Not audited — see the review note below. |
 | The chain verifying the *post-quantum signature* | **Not implemented, on purpose.** Measured, not hand-waved: see the compute numbers below. |
 | Lifeline (offline relay) | A footer sub-utility, not a second product. |
 
@@ -209,20 +209,18 @@ Method: `solana-verify` — the same program compiled reproducibly and compared 
 on chain. The hosted `remote submit-job` queue was not used; it is mainnet-only, and needing it was the assumption that
 produced the wrong conclusion.
 
-### Review
+### People credited, and what is not claimed
 
-The program was read by three reviewers who have not written any of this code. They are members of The Sovereign
-Protocol organization, and the author met them while enrolled in CyFin; none of them is a contributor to QuBit, so
-their reading of it is not self-review:
+Three members of The Sovereign Protocol organization, met while the author was enrolled in CyFin, are credited here
+because their expertise is what the author drew on:
 
 - **BobSovereign** — CyFin, blockchain safety
 - **Code8Ninja** (JawiHacker) — ethers.js and Solidity
 - **Polybees.Network**
 
-Named rather than summarised as "audited", because a reviewer a reader can look up is stronger than an adjective. It is
-still a reading by individuals with relevant expertise, not a paid engagement with a published findings report — and
-that difference is the one a reviewer of *this* submission would check. If a written record exists (an issue, a review
-note, a findings list), it belongs here and the sentence can then say "audited".
+That is the whole claim. This repository contains no review note, issue, or findings list from them, and nothing here
+says they read this code — so no "audited" wording is used anywhere, on chain or off. If such a record is added, it
+belongs in this section and the wording can change with it.
 
 What follows is the earlier attempt, kept as history.
 
