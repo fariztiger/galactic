@@ -63,6 +63,64 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)" || true
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
+      # Runs before the Docker build: a wrong or missing key should cost 30 seconds,
+      # not five minutes of compiling. Everything it learns goes to a file the last
+      # step publishes, because Actions logs are not reachable from where this is
+      # being driven.
+      - name: Check the authority before spending anything
+        env:
+          QUBIT_VERIFIED_SECRET: ${{ secrets.QUBIT_VERIFIED_SECRET }}
+          PROGRAM_ID: ${{ env.PROGRAM_ID }}
+          RPC_URL: ${{ env.RPC_URL }}
+        run: |
+          set -uo pipefail
+          report() { echo "$*" | tee -a authority-check.txt; }
+          fail() { report "$*"; echo "::error::$*"; exit 1; }
+
+          if [ -z "${QUBIT_VERIFIED_SECRET:-}" ]; then
+            fail "secret QUBIT_VERIFIED_SECRET is empty or not set"
+          fi
+          report "secret length: ${#QUBIT_VERIFIED_SECRET} characters"
+
+          printf '%s' "$QUBIT_VERIFIED_SECRET" > /tmp/secret.txt
+          first=$(head -c 1 /tmp/secret.txt)
+          report "secret starts with: '$first'"
+          report "secret line count: $(wc -l < /tmp/secret.txt)"
+
+          if [ "$first" = "[" ]; then
+            cp /tmp/secret.txt /tmp/authority.json
+            report "treating it as a JSON keypair array"
+          elif printf '%s' "$QUBIT_VERIFIED_SECRET" | grep -qE '^[0-9A-Za-z]{80,90}$'; then
+            report "treating it as a base58 secret key"
+            node -e '
+              const A="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+              const s=require("fs").readFileSync("/tmp/secret.txt","utf8").trim();
+              let n=0n; for (const c of s) { n = n*58n + BigInt(A.indexOf(c)); }
+              let hex=n.toString(16).padStart(128,"0");
+              const bytes=[]; for (let i=0;i<hex.length;i+=2) bytes.push(parseInt(hex.substr(i,2),16));
+              if (bytes.length !== 64) { console.error("decoded " + bytes.length + " bytes, expected 64"); process.exit(1); }
+              require("fs").writeFileSync("/tmp/authority.json", JSON.stringify(bytes));
+            ' >> authority-check.txt 2>&1 || fail "could not decode the base58 secret key"
+          else
+            report "treating it as a recovery phrase"
+            solana-keygen recover --force -o /tmp/authority.json ASK </tmp/secret.txt >> authority-check.txt 2>&1 \
+              || fail "could not recover a keypair from the phrase"
+          fi
+
+          PUBKEY=$(solana-keygen pubkey /tmp/authority.json 2>&1) || fail "solana-keygen could not read the keypair: $PUBKEY"
+          report "secret pubkey: $PUBKEY"
+
+          SHOW=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" 2>&1)
+          printf '%s\n' "$SHOW" >> authority-check.txt
+          ONCHAIN=$(printf '%s\n' "$SHOW" | awk -F': *' '/Upgrade Authority/ {print $2}' | tr -d '[:space:]' | tail -1)
+          report "on-chain authority: ${ONCHAIN:-<could not read>}"
+
+          if [ "$PUBKEY" != "$ONCHAIN" ]; then
+            fail "the secret's pubkey is not the program's upgrade authority"
+          fi
+          report "authority matches; the key can sign for this program"
+          rm -f /tmp/secret.txt
+
       - name: Deterministic build
         run: |
           set -uo pipefail
@@ -98,31 +156,6 @@ jobs:
             echo "::error::built sBPF v${BUILT_ARCH} would replace deployed v${DEPLOYED_ARCH}. Set allow_arch_change=yes to mean it."
             exit 1
           fi
-
-      - name: Check the authority before spending anything
-        env:
-          QUBIT_VERIFIED_SECRET: ${{ secrets.QUBIT_VERIFIED_SECRET }}
-        run: |
-          set -uo pipefail
-          if [ -z "${QUBIT_VERIFIED_SECRET:-}" ]; then
-            echo "::error::secret QUBIT_VERIFIED_SECRET is not set. Add it with: gh secret set QUBIT_VERIFIED_SECRET < authority-keypair.json"
-            exit 1
-          fi
-          printf '%s' "$QUBIT_VERIFIED_SECRET" > /tmp/seed.txt
-          case "$(head -c 1 /tmp/seed.txt)" in
-            "[") cp /tmp/seed.txt /tmp/authority.json ;;
-            *) solana-keygen recover --force -o /tmp/authority.json ASK </tmp/seed.txt >/dev/null 2>&1 || {
-                 echo "::error::secret is neither a JSON keypair array nor a 24-word phrase"; exit 1; } ;;
-          esac
-          PUBKEY=$(solana-keygen pubkey /tmp/authority.json)
-          echo "secret pubkey: $PUBKEY"
-          ONCHAIN_AUTHORITY=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" | awk -F': *' '/Upgrade Authority/ {print $2}' | tr -d '[:space:]' | tail -1)
-          echo "on-chain authority: ${ONCHAIN_AUTHORITY:-unknown}"
-          if [ "$PUBKEY" != "$ONCHAIN_AUTHORITY" ]; then
-            echo "::error::this key is not the upgrade authority"
-            exit 1
-          fi
-          echo "authority matches"
 
       - name: Deploy (only if asked)
         if: inputs.confirm == 'UPGRADE'
@@ -181,6 +214,7 @@ jobs:
           mkdir -p ci
           cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/verdict.txt" ci/UPGRADE_VERDICT.txt 2>/dev/null || echo "no verdict produced" > ci/UPGRADE_VERDICT.txt
           cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/program-show.txt" ci/PROGRAM_SHOW.txt 2>/dev/null || true
+          cp "${GITHUB_WORKSPACE}/authority-check.txt" ci/AUTHORITY_CHECK.txt 2>/dev/null || true
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
           git add -A ci
