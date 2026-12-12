@@ -74,6 +74,55 @@ jobs:
           fi
           sha256sum Cargo.lock | tee Cargo.lock.sha256
 
+      # The container ships Cargo 1.84, and a freshly resolved lock can contain a
+      # crate that needs edition2024 (Cargo >= 1.85). Step such crates down to the
+      # last release that parses; if a requirement refuses, say so and keep going
+      # rather than hiding it.
+      - name: Keep the lock buildable in the image's cargo
+        run: |
+          set -uo pipefail
+          cd "$MOUNT_PATH"
+          pin_to() {
+            case "$1" in
+              base16ct) echo 0.2.1 ;;
+              base64ct) echo 1.0.1 ;;
+              const-oid) echo 0.9.6 ;;
+              der) echo 0.7.9 ;;
+            esac
+          }
+          for crate in base16ct base64ct const-oid der; do
+            echo "::group::$crate"
+            cargo tree -i "$crate" 2>&1 | head -6 || echo "not in the tree"
+            pin=$(pin_to "$crate")
+            cargo update -p "$crate" --precise "$pin" 2>&1 | tail -4 \
+              || echo "the requirement refuses $pin; this crate needs a newer image cargo"
+            echo "::endgroup::"
+          done
+          echo "resolved crates: $(grep -c '^name = ' Cargo.lock)"
+
+      - name: Publish the lock file to ci/qubit-verified
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rm -rf /tmp/lockout && git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/lockout
+          cd /tmp/lockout
+          if git ls-remote --exit-code --heads origin ci/qubit-verified >/dev/null 2>&1; then
+            git fetch --depth 1 origin ci/qubit-verified
+            git checkout -B ci/qubit-verified FETCH_HEAD
+          else
+            git checkout --orphan ci/qubit-verified
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p ci
+          cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/Cargo.lock" ci/Cargo.lock
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git add ci/Cargo.lock
+          git commit -m "Lock file for ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-verified
+
       - name: Deterministic build in Docker (sBPF v3)
         env:
           BASE_IMAGE: ${{ inputs.base_image }}
