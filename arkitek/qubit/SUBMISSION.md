@@ -11,7 +11,7 @@ attestation digest is then anchored on-chain and re-read back, so the record is 
 | Wallet keys, BIP-39 derivation, devnet transfers | Real. Real keypairs, real devnet transactions. |
 | Falcon-512 sign + verify before relay | Real, in-process, using `@noble/post-quantum`. |
 | Attestation anchored on-chain | Real: the registry program writes the digest into a 128-byte per-wallet record account, and the UI re-reads that account and compares digests. No memos. |
-| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`. Not verified-build and no `security.txt`: deployed, not audited. |
+| Attestation registry program | Real Solana program: measured on a `solana-test-validator` in CI, and **deployed to devnet** at [`1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk`](https://explorer.solana.com/address/1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk?cluster=devnet) — explorer shows `Executable: Yes`, `Upgradeable: Yes`, and a `security.txt`. Deployed and unattested by an auditor: not a verified build, not audited. |
 | The chain verifying the *post-quantum signature* | **Not implemented, on purpose.** Measured, not hand-waved: see the compute numbers below. |
 | Lifeline (offline relay) | A footer sub-utility, not a second product. |
 
@@ -135,13 +135,15 @@ reproducible. It just is not the binary that is deployed.
 
 | | hash | size |
 | --- | --- | --- |
-| rebuilt in the verifiable image | `ce1bf831109f49c4247cbd3d09703c323af0b33d75fbb8b0819406cfc91c4359` | 50,952 B |
-| deployed on devnet | `dd43a7cbdae35db44cc24dace23ba17a66a6fe1df701677563ffe3c6031c923d` | 41,912 B |
+| rebuilt in the verifiable image | `2a1b5609b520ab911ca4f15e34ca39d33c10e5207643ea6ba738cc61aaaa46fb` | 51,368 B |
+| deployed on devnet | `4defda5b781d03667baa1ff49b4248df536fd9d76782f984d0838bd26fb497ab` | 45,112 B (ELF) |
 
 The gap has a mundane cause and an uncomfortable consequence. The deployed program was assembled in Solana
-Playground (sBPF v3); the image builds its own default target, and the two are not the same bytes. Making the
-hashes agree means deploying the Docker-built binary over the deployed one — an upgrade signed by the upgrade
-authority — and that is deliberately not something this submission does on its own.
+Playground; the image builds its own default target, and the two are not the same bytes — the earliest pair
+measured was `ce1bf831…` at 50,952 B against `dd43a7cb…`, and after the security.txt rebuild below the pair
+moved to `2a1b5609…` against `4defda5b…`. Making the hashes agree means deploying the Docker-built binary over the
+deployed one — an upgrade signed by the upgrade authority — and that is deliberately not something this
+submission does on its own.
 
 Two further facts, so nobody reads more into the table than is there:
 
@@ -151,6 +153,27 @@ Two further facts, so nobody reads more into the table than is there:
   `sbpfv3` sysroot is absent. Both are recorded in the workflow's summary.
 - The verified badge is unavailable on devnet regardless: `solana-verify remote submit-job` is mainnet-only.
   A devnet program can be *checked*, which is what the workflow does, but not *badged*.
+
+## security.txt: on chain, by the other mechanism
+
+There are two ways to publish one, and this submission ran into the difference between them.
+
+The `program-metadata` account route was prepared and **not** taken: `security.json` exists in the repository,
+but the canonical PDA `Fz7qgLdszekcwAnTfnVgM49DRTcuf7cfUDnepczLmmnt` returns `null` from devnet — writing it needs
+a signature from the upgrade authority, which lives in a browser wallet.
+
+What is on chain is the compiled-in route: `solana_security_txt::security_txt!` in `programs/qubit-programs/src/lib.rs`,
+built into the program and therefore part of the deployed bytes. That is checkable without trusting anybody:
+
+- the program account stores its programdata address in its own data, and deriving it gives
+  `GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX`
+- that account decodes to a 45,157-byte account holding a 45,112-byte ELF, sha256
+  `60b7ea9f2232c1238a3436839f2242b52efe6ac6dd85541f8d98760f2dbf7214`
+- the ELF contains the contact address, the policy URL and the project name — the payload, not a promise of one
+
+`.github/workflows/qubit-security-txt-check.yml` performs exactly that read and writes the result to
+`ci/SECURITY_TXT_ONCHAIN.txt`. The difference matters: one mechanism leaves the program hash untouched and needs a
+key, the other changes the binary and needs a redeploy. We could only do the second.
 
 What is verified on-chain is narrower and stated plainly elsewhere in these notes: the registry stores a digest
 and a Falcon public-key hash, and the chain does not verify the Falcon signature itself.

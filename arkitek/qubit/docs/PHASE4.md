@@ -180,7 +180,7 @@ rent         ~0.3 SOL, held by the programdata account, not by the program accou
 
 The explorer reports `Executable: Yes` and `Upgradeable: Yes` for that address, which is the claim this
 paragraph exists to make checkable. It also reports **`Program Not Verified`** and **`Program has no
-security.txt`**: the binary is the one CI built and the sha256 is pinned, but there is no `solana-verify`
+security.txt`**: published by compiling it into the program (`solana_security_txt`), so it is inside the deployed bytes; the `program-metadata` account route was not taken because it needs an upgrade-authority signature. There is still no `solana-verify`
 reproducible-build attestation on it and no contact file, so nobody should read "deployed" as "audited".
 
 The id is a real, publicly checkable account: `getAccountInfo` returns `executable: true` for it, the loader owns it,
