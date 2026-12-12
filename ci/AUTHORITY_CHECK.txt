@@ -1,5 +1,26 @@
++ '[' -z '[243,132,91,131,123,157,17,90,123,162,171,8,62,74,99,150,16,105,251,172,191,164,84,24,156,236,36,189,49,57,101,122,119,85,151,113,28,145,142,135,166,126,137,134,50,119,129,64,10,14,250,179,240,16,37,5,238,232,37,72,250,26,75,253]' ']'
++ report 'secret length: 229 characters'
++ echo 'secret length: 229 characters'
 secret length: 229 characters
++ printf %s '[243,132,91,131,123,157,17,90,123,162,171,8,62,74,99,150,16,105,251,172,191,164,84,24,156,236,36,189,49,57,101,122,119,85,151,113,28,145,142,135,166,126,137,134,50,119,129,64,10,14,250,179,240,16,37,5,238,232,37,72,250,26,75,253]'
+++ head -c 1 /tmp/secret.txt
++ first='['
++ report 'secret starts with: '\''['\'''
++ echo 'secret starts with: '\''['\'''
 secret starts with: '['
+++ wc -l
++ report 'secret line count: 0'
++ echo 'secret line count: 0'
 secret line count: 0
++ '[' '[' = '[' ']'
++ cp /tmp/secret.txt /tmp/authority.json
++ report 'treating it as a JSON keypair array'
++ echo 'treating it as a JSON keypair array'
 treating it as a JSON keypair array
+++ solana-keygen pubkey /tmp/authority.json
++ PUBKEY=92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
++ report 'secret pubkey: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A'
++ echo 'secret pubkey: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A'
 secret pubkey: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
+++ solana program show 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk -u https://api.devnet.solana.com
++ SHOW='Error: Dynamic program error: No default signer found, run "solana-keygen new -o /home/runner/.config/solana/id.json" to create a new one'
