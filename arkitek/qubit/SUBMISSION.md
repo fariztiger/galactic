@@ -227,10 +227,14 @@ If the image set gains a v3 image, `qubit-upgrade.yml` finishes this in one run 
 `ci/UPGRADE_VERDICT.txt`. Until then the honest claim stays where the measurement puts it: **deterministic and
 reproducible, deployed and unverified.**
 
-## The program's icon: written, once
+## The program's icon: the "security" document, not "metadata"
 
-Explorer takes the icon beside a program's name from a Program Metadata Program account with seed `metadata`, not
-from `security.txt` — that format has no `logo` field. The account was created on **2026-12-10**:
+Explorer renders a program's name, description and icon from a Program Metadata Program account whose seed is
+`security` — a JSON document of the same shape as the binary `security.txt` format, which itself has no `logo` field.
+The docs for the program say so directly: use "`security` as seed instead of `idl`", "this is useful to show name,
+description and icon of your program in the Solana Explorer".
+
+An earlier attempt wrote the seed `metadata` instead. That account exists —
 
 ```
 metadata account  GDsa7bA7XbaBTwSM5eBRSigJb5suARps25N9qr2TnMpt
@@ -239,18 +243,28 @@ seed              metadata
 authority         92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
 ```
 
-The payload is `programs/qubit-programs/metadata.json`, and the logo is an **IPFS CID**:
+— and it is legitimate storage for arbitrary program data, but it is not the document Explorer reads for the icon.
+The correct payload is `programs/qubit-programs/security.json`:
+
+```sh
+npx @solana-program/program-metadata@latest write security \
+  1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk \
+  programs/qubit-programs/security.json \
+  --rpc https://api.devnet.solana.com \
+  --keypair <authority-keypair.json>
+```
+
+Its `logo` is an IPFS CID rather than a path in this repository:
 
 ```
 ipfs://bafybeiemt2qxfzbv5fwmqjpjmtvohybpgkia2nd3vjloxsj5vhfuph4ksm
 ```
 
-Content-addressed rather than a path in a repository: the image cannot be swapped underneath the program, and it does
-not depend on a deployment still existing. The gateway URL in `metadata.json` is a convenience for renderers that do
-not speak `ipfs://`; the CID is the identity. (The CID is recorded as supplied — it was written from an environment
-that could not fetch the gateway, so the image itself is not verified from here.)
+Content-addressed, so the image cannot be swapped underneath the program and does not depend on a deployment still
+existing. The gateway URL in the JSON is a convenience for renderers that do not speak `ipfs://`; the CID is the
+identity. The gateway was checked by hand and serves the image.
 
-### Why the CLI wrote it and not this application
+### Why the CLI writes it, and the page does not
 
 The `/program` page originally offered a button that built the instruction by hand. Devnet rejected it:
 
@@ -259,16 +273,13 @@ Program ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S failed:
   An account does not have enough lamports to be rent-exempt
 ```
 
-PMP's own source explains why. `initialize` documents that the metadata account "must be a PDA derived from the
-program ID and the seed" and "must have lamports (pre-funded account)", and `allocate` only ever creates
-`Buffer::LEN` bytes — the rest arrives through `extend`, with sizes taken from Rust `size_of` constants. The real
-sequence is **fund → allocate → extend → initialize**, four instructions.
+PMP's source explains why: `initialize` requires a PDA that is "pre-funded", `allocate` only ever creates
+`Buffer::LEN` bytes, and the rest arrives through `extend`, with sizes taken from Rust `size_of` constants — the real
+sequence is **fund → allocate → extend → initialize**. A metadata account is single-shot too: its address is derived
+from the program id, and getting an encoding wrong is permanent.
 
-That account can be created **once**: its address is derived from the program id and PMP has no update path for an
-inline document. Building those four instructions in a browser, untested, against a one-shot account is how a program
-permanently loses its icon. The official CLI was used instead — the same code path the protocol's authors maintain —
-and the page now does what it can verify: derives the address, reads whether the account exists, links it on
-Explorer, and hands over the command with a copy button.
+So the page does what it can verify instead: it derives the address for the seed it names, reads whether that account
+exists, links it on Explorer, and hands over the command with a copy button.
 
 ## security.txt: on chain, by the other mechanism
 

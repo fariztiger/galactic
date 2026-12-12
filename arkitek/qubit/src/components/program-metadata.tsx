@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * The name and logo Explorer shows beside a program come from a Program Metadata
- * Program account with seed "metadata" — not from security.txt, which has no logo
- * field. Two things make that account awkward enough to be worth a panel of its own:
+ * The name, description and icon Explorer shows beside a program come from a Program
+ * Metadata Program account with seed "security" — a JSON document of the same shape as
+ * the binary security.txt format, which itself has no logo field. Explorer does not
+ * read the "metadata" seed for this; that one holds arbitrary data. Two things make that account awkward enough to be worth a panel of its own:
  *
  *  1. PMP does not create it. Its `initialize` documents that the account "must be
  *     a PDA derived from the program ID and the seed" and "must have lamports
@@ -49,10 +50,10 @@ export function ProgramMetadata({ program, rpc, cluster }: Props) {
     try {
       const programKey = new PublicKey(program);
       const metadataPda = PublicKey.findProgramAddressSync(
-        [programKey.toBuffer(), padded("metadata")],
+        [programKey.toBuffer(), padded("security")],
         new PublicKey("ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S"),
       )[0];
-      const command = `npx @solana-program/program-metadata@latest write metadata ${program} programs/qubit-programs/metadata.json --rpc ${rpc} --keypair <authority-keypair.json>`;
+      const command = `npx @solana-program/program-metadata@latest write security ${program} programs/qubit-programs/security.json --rpc ${rpc} --keypair <authority-keypair.json>`;
       return { metadataPda, command };
     } catch {
       return null;
@@ -141,7 +142,7 @@ export function ProgramMetadata({ program, rpc, cluster }: Props) {
         The sequence the CLI performs is <code>fund → allocate → extend → initialize</code>; building those four
         instructions here, untested, against an account that cannot be created twice, is how a program loses its
         chance at an icon. The payload lives in{" "}
-        <code>programs/qubit-programs/metadata.json</code> and the official CLI writes it:
+        <code>programs/qubit-programs/security.json</code> and the official CLI writes it:
       </p>
 
       <pre
