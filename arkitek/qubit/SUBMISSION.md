@@ -34,6 +34,45 @@ The page then reads the record account back and compares digests. You should see
 `the record on-chain holds this digest`, the 32-byte digest, the Falcon key hash, and two explorer links. No extension
 handy? The *Paste a keypair* tab does the same thing with a throwaway key that never leaves the tab.
 
+### A second spend, from the app, days later — 2026-12-12
+
+The first entry below was produced while the app was still being built. This one is different in the way that
+matters: it came out of the deployed page, from a browser, by someone using it rather than by the person who wrote
+it. Same record account, a later nonce, a different digest — and the digest is the part anyone can check without
+trusting either of us.
+
+| Field | Value |
+| --- | --- |
+| Transaction | [`auXh8MnQKL95SPWj8iAKvWDaB5BgtsFurSqAbf7eA3jWWcfoeUhYFuis1JsXSw7cE9Cr3mDConAp7yYnbTCY2Tt`](https://explorer.solana.com/tx/auXh8MnQKL95SPWj8iAKvWDaB5BgtsFurSqAbf7eA3jWWcfoeUhYFuis1JsXSw7cE9Cr3mDConAp7yYnbTCY2Tt?cluster=devnet) |
+| Slot | `532,146,366` |
+| Record account | [`HaxQqYRX6TPX9aPqYcTK648Td4CBs4VUvDt76CEQVKNa`](https://explorer.solana.com/address/HaxQqYRX6TPX9aPqYcTK648Td4CBs4VUvDt76CEQVKNa?cluster=devnet) |
+| Signer (Phantom) | `92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A` |
+| Claim digest | `215a2ae905e2807eb74765f86f4deedc05aa24f2c5d9667b5e2de70a6de81247` |
+| Digest read back from the record | identical |
+| Nonce | signed `5`, on chain `5` |
+| Falcon-512 public key hash | `c42053d947c50924b23e185a476690800b149d5214842a434f0603a2f079e801` |
+| Falcon-512 signature | 656 bytes, verified in the browser tab before the transaction was built |
+| Claim preimage | 187 bytes |
+
+The preimage is printed by the page, and the digest is the sha256 of it — so the chain's 32 bytes can be reproduced
+from scratch:
+
+```
+printf '%s' 'Qubit:spend-approval:v1|devnet|92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A|92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A|1000|32445c5c-773c-44d6-a801-d6b778f668f8|2026-12-12T04:41:34.025Z' | sha256sum
+```
+
+```
+215a2ae905e2807eb74765f86f4deedc05aa24f2c5d9667b5e2de70a6de81247
+```
+
+That output was checked against the value the record holds, 187 bytes of preimage for 32 bytes on chain. The domain
+string `Qubit:spend-approval:v1` is a constant in `src/lib/footprint.ts`, so the format is not a convention invented
+for the writeup.
+
+One caveat, stated rather than left for a reader to notice: the recipient is the signer again — this is a
+self-transfer carrying an attestation, not a payment to a third party. What is demonstrated is the anchoring path
+(a real spend plus a registry write in one finalised transaction), not a transfer between two parties.
+
 ### A real spend, witnessed — 2026-12-10
 
 Signed in a Phantom wallet on Solana devnet, from the deployed app at
