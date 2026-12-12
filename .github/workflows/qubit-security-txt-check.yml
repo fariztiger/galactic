@@ -53,8 +53,22 @@ jobs:
           node - <<'JS' >> security-check.txt
           const RPC = process.env.RPC_URL;
           const PROGRAM = process.env.PROGRAM_ID;
-          const DATA = 'GTSzuYvZ4qSTHS37D6pK5k4cFTvCdbApE4gYeyg3yMUK'; // programdata
           const crypto = require('crypto');
+
+          const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+          function base58(buf) {
+            let n = BigInt('0x' + (buf.toString('hex') || '0'));
+            let out = '';
+            while (n > 0n) {
+              out = ALPHABET[Number(n % 58n)] + out;
+              n /= 58n;
+            }
+            for (const b of buf) {
+              if (b !== 0) break;
+              out = '1' + out;
+            }
+            return out || '1';
+          }
 
           async function rpc(method, params) {
             const res = await fetch(RPC, {
@@ -66,27 +80,32 @@ jobs:
           }
 
           (async () => {
-            const info = await rpc('getAccountInfo', [DATA, { encoding: 'base64' }]);
+            const prog = await rpc('getAccountInfo', [PROGRAM, { encoding: 'base64' }]);
+            if (!prog || !prog.value) {
+              console.log('program account: NOT FOUND');
+              return;
+            }
+            const programRaw = Buffer.from(prog.value.data[0], 'base64');
+            // BPFLoaderUpgradeable Program account: u32 tag + 32 byte programdata address
+            const dataAddress = base58(programRaw.subarray(4, 36));
+            console.log('');
+            console.log('--- deployed executable ---');
+            console.log('programdata (derived from the program account):', dataAddress);
+
+            const info = await rpc('getAccountInfo', [dataAddress, { encoding: 'base64' }]);
             if (!info || !info.value) {
-              console.log('programdata: NOT FOUND');
+              console.log('programdata: NOT FOUND after derivation');
               return;
             }
             const raw = Buffer.from(info.value.data[0], 'base64');
-            console.log('');
-            console.log('--- deployed executable ---');
-            console.log('programdata:', DATA);
+            const elf = raw.subarray(45); // ProgramData header is 45 bytes
             console.log('account bytes:', raw.length);
-            // BPFLoaderUpgradeable ProgramData header is 45 bytes
-            const elf = raw.subarray(45);
             console.log('elf bytes:', elf.length);
             console.log('sha256(elf):', crypto.createHash('sha256').update(elf).digest('hex'));
             const text = elf.toString('latin1');
-            console.log('contains "security.txt":', text.includes('security.txt'));
-            console.log('contains "tigerhyip@gmail.com":', text.includes('tigerhyip@gmail.com'));
-            console.log('contains "QuBit":', text.includes('QuBit'));
-            console.log('contains "Qubit:spend-approval":', text.includes('Qubit:spend-approval'));
-            const i = text.indexOf('SECURITY');
-            if (i >= 0) console.log('first SECURITY marker at offset', i);
+            for (const needle of ['security.txt', 'tigerhyip@gmail.com', 'QuBit', 'Qubit:spend-approval', 'SECURITY.md']) {
+              console.log(`contains "${needle}":`, text.includes(needle));
+            }
           })().catch((e) => console.log('inspect failed:', e.message));
           JS
           tail -20 security-check.txt
