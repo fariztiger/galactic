@@ -326,3 +326,12 @@ fn bench_ntt(data: &[u8]) -> ProgramResult {
     }
     Ok(())
 }
+
+#[cfg(not(feature = "no-entrypoint"))]
+solana_security_txt::security_txt! {
+    name: "QuBit",
+    project_url: "https://github.com/fariztiger/galactic/tree/main/arkitek/qubit",
+    contacts: "email:tigerhyip@gmail.com",
+    policy: "https://github.com/fariztiger/galactic/blob/main/arkitek/qubit/programs/qubit-programs/SECURITY.md",
+    source_code: "https://github.com/fariztiger/galactic"
+}
