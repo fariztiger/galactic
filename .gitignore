@@ -27,3 +27,6 @@ export/
 
 *keypair*.json
 target/
+
+authority*.json
+*keypair*.json
