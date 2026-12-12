@@ -130,29 +130,39 @@ jobs:
           git commit -m "Lock file for ${GITHUB_SHA}" || echo "nothing to commit"
           git push --force origin HEAD:ci/qubit-verified
 
-      - name: Deterministic build in Docker (sBPF v3)
+      - name: Deterministic build in Docker
         env:
           BASE_IMAGE: ${{ inputs.base_image }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           cd "$MOUNT_PATH"
-          # --arch only exists in newer solana-verify; do not fail the run over a
-          # flag the released binary may not know.
-          ARGS=(--library-name "$LIB_NAME")
-          if solana-verify build --help 2>&1 | grep -q -- '--arch'; then
-            ARGS+=(--arch v3)
-          else
-            echo "solana-verify has no --arch flag; letting it pick the default"
-          fi
+          BASE=(--library-name "$LIB_NAME")
           if [ -n "${BASE_IMAGE:-}" ]; then
-            if solana-verify build --help 2>&1 | grep -q -- '--base-image'; then
-              ARGS+=(--base-image "$BASE_IMAGE")
-            fi
+            BASE+=(--base-image "$BASE_IMAGE")
           fi
-          solana-verify build "${ARGS[@]}" 2>&1 | tee verified-build.log
+
+          attempt() {
+            echo "--- solana-verify build $* ---" | tee -a verified-build.log
+            solana-verify build "$@" 2>&1 | tee -a verified-build.log
+            return "${PIPESTATUS[0]}"
+          }
+
+          # --arch v3 asks for a sbpfv3 sysroot, which not every build image
+          # installs ("can't find crate for `std`"). Fall back to the image's
+          # default target rather than losing the run to a missing sysroot.
+          if attempt "${BASE[@]}" --arch v3; then
+            echo "ARCH=v3" >> "$GITHUB_ENV"
+          elif attempt "${BASE[@]}"; then
+            echo "ARCH=image default" >> "$GITHUB_ENV"
+          else
+            echo "::error::both build attempts in the verifiable image failed"
+            exit 1
+          fi
+
           ls -l target/deploy/
           solana-verify get-executable-hash "target/deploy/${LIB_NAME}.so" | tee executable-hash.txt
           sha256sum "target/deploy/${LIB_NAME}.so"
+          file "target/deploy/${LIB_NAME}.so" || true
 
       - name: Step summary
         run: |
@@ -160,6 +170,8 @@ jobs:
             echo "## Verified build"
             echo
             echo "Commit: \`${GITHUB_SHA}\`"
+            echo
+            echo "Target: ${ARCH:-unknown}"
             echo
             echo "Executable hash (solana-verify):"
             echo '```'
