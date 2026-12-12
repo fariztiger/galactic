@@ -1,11 +1,11 @@
 program: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
 rpc:     https://api.devnet.solana.com
-read at: 2026-12-12T03:20:16Z
+read at: 2026-12-12T03:20:21Z
 
 --- program-metadata security PDA (Fz7qgLds...) ---
-{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126012},"value":null},"id":1}
+{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126033},"value":null},"id":1}
 
 --- program account ---
-{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126013},"value":{"data":["AgAAAOWlzSgbnmypfN/ZhDRRYvJO6X+pS4YPV2SDvk9+MWv+","base64"],"executable":true,"lamports":422300,"owner":"BPFLoaderUpgradeab1e11111111111111111111111","rentEpoch":18446744073709551615,"space":36}},"id":1}
+{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126035},"value":{"data":["AgAAAOWlzSgbnmypfN/ZhDRRYvJO6X+pS4YPV2SDvk9+MWv+","base64"],"executable":true,"lamports":422300,"owner":"BPFLoaderUpgradeab1e11111111111111111111111","rentEpoch":18446744073709551615,"space":36}},"id":1}
 
 programdata: NOT FOUND
