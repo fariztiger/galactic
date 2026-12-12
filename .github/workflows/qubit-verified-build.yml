@@ -78,27 +78,34 @@ jobs:
       # crate that needs edition2024 (Cargo >= 1.85). Step such crates down to the
       # last release that parses; if a requirement refuses, say so and keep going
       # rather than hiding it.
-      - name: Keep the lock buildable in the image's cargo
+      # The image ships Cargo 1.84. A freshly resolved lock takes base16ct 1.0.0,
+      # which needs edition2024 (Cargo 1.85), and it arrives through
+      # solana-program -> solana-secp256k1-recover -> k256 0.14 -> ecdsa 0.17
+      # -> elliptic-curve 0.14. The lowest link that can move on its own is
+      # solana-secp256k1-recover, so walk it back until k256 is 0.13 again.
+      - name: Step the secp256k1 chain back to a lock the image's cargo can parse
         run: |
           set -uo pipefail
           cd "$MOUNT_PATH"
-          pin_to() {
-            case "$1" in
-              base16ct) echo 0.2.1 ;;
-              base64ct) echo 1.0.1 ;;
-              const-oid) echo 0.9.6 ;;
-              der) echo 0.7.9 ;;
-            esac
-          }
-          for crate in base16ct base64ct const-oid der; do
-            echo "::group::$crate"
-            cargo tree -i "$crate" 2>&1 | head -6 || echo "not in the tree"
-            pin=$(pin_to "$crate")
-            cargo update -p "$crate" --precise "$pin" 2>&1 | tail -4 \
-              || echo "the requirement refuses $pin; this crate needs a newer image cargo"
-            echo "::endgroup::"
+          echo "before: $(grep -A1 '^name = "base16ct"' Cargo.lock | tail -1)"
+          for candidate in 3.3.0 3.2.0 3.1.0 3.0.0; do
+            echo "::group::solana-secp256k1-recover $candidate"
+            if cargo update -p solana-secp256k1-recover --precise "$candidate" 2>&1 | tail -3; then
+              k256=$(grep -A1 '^name = "k256"' Cargo.lock | grep version | head -1)
+              base16ct=$(grep -A1 '^name = "base16ct"' Cargo.lock | grep version | head -1)
+              echo "k256 -> $k256"
+              echo "base16ct -> $base16ct"
+              echo "::endgroup::"
+              case "$base16ct" in
+                *1.0.0*) echo "still 1.0.0, try an older candidate" ;;
+                *) echo "settled on $candidate"; break ;;
+              esac
+            else
+              echo "refused: the requirement above pins it"
+              echo "::endgroup::"
+            fi
           done
-          echo "resolved crates: $(grep -c '^name = ' Cargo.lock)"
+          echo "after: $(grep -A1 '^name = "base16ct"' Cargo.lock | tail -1)"
 
       - name: Publish the lock file to ci/qubit-verified
         env:
