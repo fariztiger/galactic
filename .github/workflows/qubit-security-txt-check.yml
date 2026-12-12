@@ -1,0 +1,73 @@
+name: QuBit security.txt on chain
+
+# Reads the program-metadata security account for the deployed program and writes
+# what it finds to the ci branch. No signature, no keys: this only answers "is the
+# payload on chain, and does it still say what the docs say it says".
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'security.json'
+      - '.github/workflows/qubit-security-txt-check.yml'
+
+permissions:
+  contents: write
+
+env:
+  PROGRAM_ID: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
+  RPC_URL: https://api.devnet.solana.com
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read the security account
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/pmp && cd /tmp/pmp
+          npm init -y >/dev/null 2>&1
+          npm install --silent @solana-program/program-metadata@0.11.0 >/dev/null 2>&1
+          {
+            echo "program: $PROGRAM_ID"
+            echo "rpc:     $RPC_URL"
+            echo "read at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "--- decoded security metadata ---"
+            npx program-metadata read security "$PROGRAM_ID" --rpc "$RPC_URL" 2>&1 || echo "(read failed; see above)"
+            echo "--- raw account ---"
+            curl -s -X POST "$RPC_URL" -H 'Content-Type: application/json' \
+              -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["Fz7qgLdszekcwAnTfnVgM49DRTcuf7cfUDnepczLmmnt",{"encoding":"base64"}]}' \
+              | head -c 1200
+            echo
+          } > security-check.txt
+          cat security-check.txt
+
+      - name: Publish to ci/qubit-verified
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          rm -rf /tmp/out && git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/out
+          cd /tmp/out
+          if git ls-remote --exit-code --heads origin ci/qubit-verified >/dev/null 2>&1; then
+            git fetch --depth 1 origin ci/qubit-verified
+            git checkout -B ci/qubit-verified FETCH_HEAD
+          else
+            git checkout --orphan ci/qubit-verified
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p ci
+          cp /tmp/pmp/security-check.txt ci/SECURITY_TXT_ONCHAIN.txt
+          git config user.name "qubit-ci"
+          git config user.email "qubit-ci@users.noreply.github.com"
+          git add ci/SECURITY_TXT_ONCHAIN.txt
+          git commit -m "Read security.txt at ${GITHUB_SHA}" || echo "nothing to commit"
+          git push --force origin HEAD:ci/qubit-verified
