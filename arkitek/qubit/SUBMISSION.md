@@ -124,3 +124,33 @@ Without `VAULT_KEY` the app falls back to a development key and says so in the U
 - `programs/qubit-programs/src/ntt.rs` — the transform, with the reduction choice explained.
 - `programs/harness/qubit-check.mjs` — the end-to-end checks, readable as the spec of what the program guarantees.
 - `src/lib/pq.ts`, `src/lib/chain.ts`, `src/lib/store.ts` — signing, anchoring, verification.
+
+## Is it a verified build? No — and here is the measurement, not a shrug
+
+The program is deployed on devnet at `1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk` and it is **not** a
+verified build. That is not a guess: `.github/workflows/qubit-verified-build.yml` builds the program inside
+`solanafoundation/solana-verifiable-build` (deterministically, in Docker) and compares the result with what
+the cluster actually holds. Two runs, eight days of commits apart, produced the same hash — the build is
+reproducible. It just is not the binary that is deployed.
+
+| | hash | size |
+| --- | --- | --- |
+| rebuilt in the verifiable image | `ce1bf831109f49c4247cbd3d09703c323af0b33d75fbb8b0819406cfc91c4359` | 50,952 B |
+| deployed on devnet | `dd43a7cbdae35db44cc24dace23ba17a66a6fe1df701677563ffe3c6031c923d` | 41,912 B |
+
+The gap has a mundane cause and an uncomfortable consequence. The deployed program was assembled in Solana
+Playground (sBPF v3); the image builds its own default target, and the two are not the same bytes. Making the
+hashes agree means deploying the Docker-built binary over the deployed one — an upgrade signed by the upgrade
+authority — and that is deliberately not something this submission does on its own.
+
+Two further facts, so nobody reads more into the table than is there:
+
+- The official `solana-verifiable-build` image set stops at Solana 3.1.14, and the 3.0.0 image ships Cargo 1.84.
+  A lock resolved today needs `edition2024` (Cargo 1.85), so `[workspace.metadata.cli] solana = "3.1.14"` is
+  pinned in `programs/qubit-programs/Cargo.toml` and the build falls back to the image's default target when the
+  `sbpfv3` sysroot is absent. Both are recorded in the workflow's summary.
+- The verified badge is unavailable on devnet regardless: `solana-verify remote submit-job` is mainnet-only.
+  A devnet program can be *checked*, which is what the workflow does, but not *badged*.
+
+What is verified on-chain is narrower and stated plainly elsewhere in these notes: the registry stores a digest
+and a Falcon public-key hash, and the chain does not verify the Falcon signature itself.
