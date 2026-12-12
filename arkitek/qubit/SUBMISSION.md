@@ -154,29 +154,39 @@ Two further facts, so nobody reads more into the table than is there:
 - The verified badge is unavailable on devnet regardless: `solana-verify remote submit-job` is mainnet-only.
   A devnet program can be *checked*, which is what the workflow does, but not *badged*.
 
-## What it would take to finish the verified build
+## The verified build was attempted with the real key, and the chain refused it
 
-Everything is in place except one signature. `.github/workflows/qubit-upgrade.yml` builds the program in the
-verifiable image, checks that the key it is given really is the upgrade authority, deploys over the program, and
-then re-measures the on-chain hash:
+This is not an untried path. The upgrade workflow was run against devnet with the program's upgrade authority
+(decoded from a repository secret, checked against `solana program show` before anything was sent). The program
+account was extended to make room for the 51,368-byte rebuild, the deploy was submitted, and devnet rejected it:
 
 ```
-gh secret set AUTHORITY_KEYPAIR < authority-keypair.json
-gh workflow run qubit-upgrade.yml -f confirm=UPGRADE -f allow_arch_change=yes
+Error: Deploying program failed: RPC response error -32002:
+  Transaction simulation failed: Error processing Instruction 0: invalid account data for instruction
+  Program BPFLoaderUpgradeab1e11111111111111111111111 invoke [1]
+  Detected sbpf_version required by the executable which are not enabled
+  Program BPFLoaderUpgradeab1e11111111111111111111111 failed: invalid account data
 ```
 
-Two gates exist because the last mile is not cosmetic:
+The two halves do not meet:
 
-- **sBPF version.** The verifiable image ships no `sbpfv3` sysroot, so it builds **v0**; the deployed program is
-  **v3**. Replacing one with the other changes more than a hash, so it refuses unless `allow_arch_change=yes` is
-  passed deliberately. This is measured from both ELFs in the run, not assumed.
-- **Which key.** The workflow prints the secret's pubkey and the program's current upgrade authority and stops if
-  they differ, so a wrong key cannot burn a buffer.
+| | what it produces or accepts |
+| --- | --- |
+| `solanafoundation/solana-verifiable-build` (newest entry, 3.1.14) | **sBPF v0** — the image has no `sbpfv3` sysroot, so `--arch v3` fails with `can't find crate for std` |
+| devnet today | **refuses v0** deployment: `Detected sbpf_version ... not enabled` |
 
-And the honest bound on the outcome: even with a byte-identical deployment, Explorer will still say **Program Not
-Verified**, because that badge comes from a verification PDA written by `solana-verify remote submit-job`, which is
-mainnet-only. What a matching hash proves is narrower and real: *these bytes were rebuilt from this source by a
-pinned image, and they are the bytes running on devnet.* That is what `ci/UPGRADE_VERDICT.txt` records.
+The deployed program is v3 because Solana Playground built it with a toolchain that has the v3 sysroot. No official
+verifiable-build image does. So a byte-identical, verifiable deployment is not reachable for this program with the
+published tooling — the gap is in the image set, not in this repository.
+
+What was left behind, stated because it cost something: the programdata account was extended by 60,000 bytes during
+the attempt, so that rent is committed. The buffer a failed deploy always strands was closed afterwards and its
+0.1327 SOL returned to the authority. The program itself never changed: the rejection happened at simulation, before
+anything was written.
+
+If the image set gains a v3 image, `qubit-upgrade.yml` finishes this in one run and writes
+`ci/UPGRADE_VERDICT.txt`. Until then the honest claim stays where the measurement puts it: **deterministic and
+reproducible, deployed and unverified.**
 
 ## security.txt: on chain, by the other mechanism
 
