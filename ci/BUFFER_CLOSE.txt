@@ -1,0 +1,8 @@
+buffer: 9r4HDa6BMA4hGh9YnNEM2ZV19dKyRvR4zXRTUXfPMbPM
+authority: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
+
+Buffer Address                               | Authority                                    | Balance
+9r4HDa6BMA4hGh9YnNEM2ZV19dKyRvR4zXRTUXfPMbPM | 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A | 0.132718075 SOL
+
+--- after ---
+Error: Unable to find the account 9r4HDa6BMA4hGh9YnNEM2ZV19dKyRvR4zXRTUXfPMbPM
