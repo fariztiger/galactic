@@ -1,0 +1,5 @@
+secret length: 229 characters
+secret starts with: '['
+secret line count: 0
+treating it as a JSON keypair array
+secret pubkey: 92qDPj1swiBHUmibKqZABREv5XmZ11aEGXRGJxX1yJ9A
