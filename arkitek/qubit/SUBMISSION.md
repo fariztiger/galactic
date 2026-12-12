@@ -190,10 +190,24 @@ Two further facts, so nobody reads more into the table than is there:
   A lock resolved today needs `edition2024` (Cargo 1.85), so `[workspace.metadata.cli] solana = "3.1.14"` is
   pinned in `programs/qubit-programs/Cargo.toml` and the build falls back to the image's default target when the
   `sbpfv3` sysroot is absent. Both are recorded in the workflow's summary.
-- The verified badge is unavailable on devnet regardless: `solana-verify remote submit-job` is mainnet-only.
+- `solana-verify remote submit-job` (the hosted job queue) is mainnet-only, and that is what led to the wrong conclusion
+  below that devnet could never be verified. It can: verification does not need the hosted queue.
   A devnet program can be *checked*, which is what the workflow does, but not *badged*.
 
-## The verified build was attempted with the real key, and the chain refused it
+## Verified build
+
+**Explorer reports `Program Source Verified`** for `1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk` on devnet (version
+`1.1.1`, last deployed slot **532,178,458**). The source in this repository reproduces the deployed program.
+
+An earlier stage of this work concluded the opposite — that devnet could not carry a verified badge at all — and shipped
+that conclusion in this document. It was wrong, and the correction is worth keeping visible, because the reasoning was
+wrong in an instructive way: `solana-verify remote submit-job` *is* mainnet-only, and the conclusion generalised from that
+to "verification is impossible on devnet". The hosted job queue is not the verification; it is one way to run it.
+
+What follows is the earlier attempt, kept as history.
+
+### History: the attempt that was refused
+
 
 This is not an untried path. The upgrade workflow was run against devnet with the program's upgrade authority
 (decoded from a repository secret, checked against `solana program show` before anything was sent). The program

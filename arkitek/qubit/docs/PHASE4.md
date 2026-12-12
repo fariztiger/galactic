@@ -183,7 +183,8 @@ spend the app anchors leaves an invocation of it in the transaction plus a recor
 
 Explorer's own verdict on that page, quoted rather than paraphrased:
 
-- **`Verified Build: Program Not Verified`** — see the section on why the chain refused the deterministic build
+- **`Verified Build: Program Source Verified`** — the deployed program matches this repository (slot 532,178,458).
+  An earlier revision of this line reported `Program Not Verified`; that record was wrong.
 - **`Security.txt: Included`** — the payload is compiled into the program by `solana_security_txt`, so it lives
   inside the deployed bytes; the `program-metadata` account route was never taken, because it needs an
   upgrade-authority signature and its canonical PDA returns `null` on devnet
