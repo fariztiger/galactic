@@ -1,19 +1,19 @@
 program: 1sBU6E7BiWhj6CwbR7gXzJuLbF2iDeEMCJrA9CToSDk
 rpc:     https://api.devnet.solana.com
-read at: 2026-12-12T03:20:59Z
+read at: 2026-12-12T07:37:37Z
 
 --- program-metadata security PDA (Fz7qgLds...) ---
-{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126187},"value":null},"id":1}
+{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532190309},"value":{"data":["AgA4vT57A2xwTBykDAyHroe3fcpGi4JiTDlbQjJGONeXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAXNlY3VyaXR5AAAAAAAAAAABAgEAqwEAAAAAAAAAeJy1kk1v1DAQhu/7K6ycu3G7QCstF1RUpD1QPkIPCKHV2J7EQ5w4a48LWcR/x9mk0GuFkCxZM3rnfUYz83MlRNFDh8VWFB/SNXFxNqWcb/yUssxD3EpJQx1L8qdfKqhHhaSutOnalKx1+vn9M9umg+o2wYaNujwe65j8D+i/m5GNuxovN6F1DLM7ad//P3eDUQcamGbIex95fUjQc+pEHLA3ApgxMkwKkV/lHfRQipt7DOMi0RACYRQg3oDL7a5fXGwe170UbFFoC9SLyD5k6ZQw1GSFgOwwhS2OwkK0Z38ys5uI1PTAKaCgKDKWakIjfF2vT5aluPXZJRliNHNxPyX+SlUiZ0pRIYrq7vrtrqp2727LzpTzDIbgv6HmfQru8aAbYptUqX0nawh05NxukA040ExackCUXeZLCG1Gt/KQ1MNJRJ+Cxr32Bv/dUuYGmwBdnMP1Q7h07x3p8QkU5bx6AkVWN6/vPu4+fc4Dm4l5J5ytYmZ+KTA7ue0JYUcaXjVTPLGLr8twscYQ0Ozz3TQJ8srnun4R5C3F5frOy4vyvFj9Wv0Gdd8wIw==","base64"],"executable":false,"lamports":1676325,"owner":"ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S","rentEpoch":18446744073709551615,"space":523}},"id":1}
 
 --- program account ---
-{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532126187},"value":{"data":["AgAAAOWlzSgbnmypfN/ZhDRRYvJO6X+pS4YPV2SDvk9+MWv+","base64"],"executable":true,"lamports":422300,"owner":"BPFLoaderUpgradeab1e11111111111111111111111","rentEpoch":18446744073709551615,"space":36}},"id":1}
+{"jsonrpc":"2.0","result":{"context":{"apiVersion":"4.5.0","slot":532190309},"value":{"data":["AgAAAOWlzSgbnmypfN/ZhDRRYvJO6X+pS4YPV2SDvk9+MWv+","base64"],"executable":true,"lamports":422300,"owner":"BPFLoaderUpgradeab1e11111111111111111111111","rentEpoch":18446744073709551615,"space":36}},"id":1}
 
 
 --- deployed executable ---
 programdata (derived from the program account): GTSzuYvZ4qSTHSJ7DGp5K4cFTVCdbApE4gYeygJyMUKX
-account bytes: 45157
-elf bytes: 45112
-sha256(elf): 60b7ea9f2232c1238a3436839f2242b52efe6ac6dd85541f8d98760f2dbf7214
+account bytes: 42325
+elf bytes: 42280
+sha256(elf): 1d0e8d8ca7419f99cc828b32c833bf0acbd0cffce2ae919f6cf8a46e8219c0e8
 contains "security.txt": false
 contains "tigerhyip@gmail.com": true
 contains "QuBit": true
