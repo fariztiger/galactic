@@ -1,6 +1,56 @@
-commit: 51a8c27424b8d1f5b12f273f03849638bd838829
-run:    https://github.com/fariztiger/galactic/actions/runs/48901547240
+commit: f52536be453c53ca14817a00bc1c3b5eff6e886f
+run:    https://github.com/fariztiger/galactic/actions/runs/48902039089
 ---
 Mounting path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
 Workspace path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
-Error: Ambiguous solana-program versions in qubit-programs's dependency tree (3.0.0, 4.1.0); set [workspace.metadata.cli] solana = "x.y.z" or pass --base-image
+Found docker image for Solana version 3.0.0
+Unable to find image 'solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9' locally
+docker.io/solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9: Pulling from solanafoundation/solana-verifiable-build
+bb5849e93cbe: Pulling fs layer
+cf05a52c0235: Pulling fs layer
+63964a8518f5: Pulling fs layer
+ca513cad200b: Pulling fs layer
+c187b51b626e: Pulling fs layer
+ac1f5aa16bb5: Pulling fs layer
+eaefc35fd08c: Pulling fs layer
+7652c07e3694: Pulling fs layer
+7e79c14ed5a7: Pulling fs layer
+cf05a52c0235: Download complete
+63964a8518f5: Download complete
+ca513cad200b: Download complete
+bb5849e93cbe: Download complete
+eaefc35fd08c: Download complete
+cf05a52c0235: Pull complete
+ac1f5aa16bb5: Download complete
+7652c07e3694: Download complete
+c187b51b626e: Download complete
+63964a8518f5: Pull complete
+7e79c14ed5a7: Download complete
+ca513cad200b: Pull complete
+c187b51b626e: Pull complete
+ac1f5aa16bb5: Pull complete
+eaefc35fd08c: Pull complete
+7652c07e3694: Pull complete
+7e79c14ed5a7: Pull complete
+bb5849e93cbe: Pull complete
+Digest: sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9
+Status: Downloaded newer image for solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9
+Workdir: /build
+Building program at /build//
+Building manifest path: /build//Cargo.toml
+No Docker resource limits are set.
+You can set the SVB_DOCKER_MEMORY_LIMIT and SVB_DOCKER_CPU_LIMIT environment variables to limit Docker resources.
+For example: SVB_DOCKER_MEMORY_LIMIT=2g SVB_DOCKER_CPU_LIMIT=2.
+Using container Rust toolchain: 1.86.0-x86_64-unknown-linux-gnu
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded base16ct v1.0.0
+error: failed to parse manifest at `/usr/local/cargo/registry/src/index.crates.io-6f17d22bba15001f/base16ct-1.0.0/Cargo.toml`
+
+Caused by:
+  feature `edition2024` is required
+
+  The package requires the Cargo feature called `edition2024`, but that feature is not stabilized in this version of Cargo (1.84.0 (12fe57a9d 2025-04-07)).
+  Consider trying a more recent nightly release.
+  See https://doc.rust-lang.org/nightly/cargo/reference/unstable.html#edition-2024 for more information about the status of this feature.
+Error: Failed to cargo build
