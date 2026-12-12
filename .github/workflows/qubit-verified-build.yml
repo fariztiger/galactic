@@ -198,6 +198,16 @@ jobs:
           echo "built:   $BUILT"
           echo "onchain: ${ONCHAIN:-<could not read>}"
           {
+            echo "built:   $BUILT"
+            echo "onchain: ${ONCHAIN:-<could not read>}"
+            echo "size:    $(stat -c%s "$MOUNT_PATH/target/deploy/${LIB_NAME}.so" 2>/dev/null || echo unknown) bytes"
+            if [ -n "${ONCHAIN:-}" ] && [ "$BUILT" = "$ONCHAIN" ]; then
+              echo "verdict: MATCH"
+            else
+              echo "verdict: MISMATCH"
+            fi
+          } > "$GITHUB_WORKSPACE/verdict.txt"
+          {
             echo ""
             echo "## Does it match devnet?"
             echo
@@ -270,6 +280,7 @@ jobs:
           fi
           mkdir -p ci
           cp "$SRC/target/deploy/${LIB_NAME}.so" ci/qubit_programs.so
+          cp "${GITHUB_WORKSPACE}/verdict.txt" ci/VERDICT.txt 2>/dev/null || true
           ( cd ci && sha256sum qubit_programs.so > qubit_programs.so.sha256 )
           awk '{print $1}' "$SRC/executable-hash.txt" | tail -n1 > ci/EXECUTABLE_HASH
           echo "${GITHUB_SHA}" > ci/COMMIT
