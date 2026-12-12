@@ -211,16 +211,18 @@ produced the wrong conclusion.
 
 ### Review
 
-The program was read by three reviewers from The Sovereign Protocol organization, named here because a reviewer who can
-be looked up is worth more than the word "audited":
+The program was read by three reviewers who have not written any of this code. They are members of The Sovereign
+Protocol organization, and the author met them while enrolled in CyFin; none of them is a contributor to QuBit, so
+their reading of it is not self-review:
 
-- **Code8Ninja** (JawiHacker)
-- **BobSovereign**
+- **BobSovereign** — CyFin, blockchain safety
+- **Code8Ninja** (JawiHacker) — ethers.js and Solidity
 - **Polybees.Network**
 
-This is a review by named individuals, not a paid third-party audit with a published report, and the on-chain
-description says "not audited" for that reason. If a written report exists, it should be linked here and the sentence
-changed.
+Named rather than summarised as "audited", because a reviewer a reader can look up is stronger than an adjective. It is
+still a reading by individuals with relevant expertise, not a paid engagement with a published findings report — and
+that difference is the one a reviewer of *this* submission would check. If a written record exists (an issue, a review
+note, a findings list), it belongs here and the sentence can then say "audited".
 
 What follows is the earlier attempt, kept as history.
 
