@@ -3,12 +3,18 @@
 [workspace]
 
 # The program builds against solana-program 3, while the test harness pulls
-# solana-program-test 4, so the resolved tree contains both 3.0.0 and 4.1.0 and
+# solana-program-test 4, so the resolved tree contains both versions and
 # solana-verify refuses to guess which image to build in. This pin is the
-# documented answer. It selects the build image; it does not change the
-# dependency tree, so the harness keeps using its own version.
+# documented answer: it selects the build image only, and leaves the dependency
+# tree alone so the harness keeps its own version.
+#
+# It names 3.1.14 rather than 3.0.0 for a reason found the hard way: the 3.0.0
+# image ships Cargo 1.84, and today's crate graph needs edition2024 (Cargo 1.85+)
+# through solana-program -> solana-secp256k1-recover -> k256 -> elliptic-curve
+# -> base16ct/hybrid-array. 3.1.14 is the newest image in solana-verify v0.6.1's
+# IMAGE_MAP, so it is the newest toolchain that can parse a current lock.
 [workspace.metadata.cli]
-solana = "3.0.0"
+solana = "3.1.14"
 
 [package]
 name = "qubit-programs"
