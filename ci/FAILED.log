@@ -1,40 +1,40 @@
-commit: 36ae313de6bd6791f56601b81a954b17ca00bcd4
-run:    https://github.com/fariztiger/galactic/actions/runs/48903410206
+commit: 076a228555d35f65b815c13bbc510cf623b9537f
+run:    https://github.com/fariztiger/galactic/actions/runs/48904115820
 ---
 Mounting path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
 Workspace path: /home/runner/work/galactic/galactic/arkitek/qubit/programs/qubit-programs
-Found docker image for Solana version 3.0.0
-Unable to find image 'solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9' locally
-docker.io/solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9: Pulling from solanafoundation/solana-verifiable-build
+Found docker image for Solana version 3.1.14
+Unable to find image 'solanafoundation/solana-verifiable-build@sha256:f6b78c98ddb1774af9cf1b5ca00ccff4dac002eded106b4d44560c2c6be4188d' locally
+docker.io/solanafoundation/solana-verifiable-build@sha256:f6b78c98ddb1774af9cf1b5ca00ccff4dac002eded106b4d44560c2c6be4188d: Pulling from solanafoundation/solana-verifiable-build
 cf05a52c0235: Pulling fs layer
-ac1f5aa16bb5: Pulling fs layer
+79a769bd13e5: Pulling fs layer
 c187b51b626e: Pulling fs layer
-eaefc35fd08c: Pulling fs layer
-7e79c14ed5a7: Pulling fs layer
+ac1f5aa16bb5: Pulling fs layer
+1a77417498af: Pulling fs layer
 ca513cad200b: Pulling fs layer
+b5de2fe4278c: Pulling fs layer
+08d6981283c6: Pulling fs layer
 63964a8518f5: Pulling fs layer
-7652c07e3694: Pulling fs layer
-bb5849e93cbe: Pulling fs layer
-bb5849e93cbe: Download complete
+1a77417498af: Download complete
 63964a8518f5: Download complete
 cf05a52c0235: Download complete
-eaefc35fd08c: Download complete
 ca513cad200b: Download complete
-ac1f5aa16bb5: Download complete
-c187b51b626e: Download complete
+b5de2fe4278c: Download complete
 cf05a52c0235: Pull complete
+ac1f5aa16bb5: Download complete
+08d6981283c6: Download complete
+c187b51b626e: Download complete
 63964a8518f5: Pull complete
-7652c07e3694: Download complete
+79a769bd13e5: Download complete
 ca513cad200b: Pull complete
-7e79c14ed5a7: Download complete
 c187b51b626e: Pull complete
 ac1f5aa16bb5: Pull complete
-eaefc35fd08c: Pull complete
-7652c07e3694: Pull complete
-bb5849e93cbe: Pull complete
-7e79c14ed5a7: Pull complete
-Digest: sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9
-Status: Downloaded newer image for solanafoundation/solana-verifiable-build@sha256:2fc14309065785484919e85cdc40136c8e8f6f074e9d3d087f7a08015d9733a9
+b5de2fe4278c: Pull complete
+08d6981283c6: Pull complete
+79a769bd13e5: Pull complete
+1a77417498af: Pull complete
+Digest: sha256:f6b78c98ddb1774af9cf1b5ca00ccff4dac002eded106b4d44560c2c6be4188d
+Status: Downloaded newer image for solanafoundation/solana-verifiable-build@sha256:f6b78c98ddb1774af9cf1b5ca00ccff4dac002eded106b4d44560c2c6be4188d
 Workdir: /build
 Building program at /build//
 Building manifest path: /build//Cargo.toml
@@ -42,17 +42,19 @@ No Docker resource limits are set.
 You can set the SVB_DOCKER_MEMORY_LIMIT and SVB_DOCKER_CPU_LIMIT environment variables to limit Docker resources.
 For example: SVB_DOCKER_MEMORY_LIMIT=2g SVB_DOCKER_CPU_LIMIT=2.
 Using container Rust toolchain: 1.86.0-x86_64-unknown-linux-gnu
-    Updating crates.io index
- Downloading crates ...
-  Downloaded rustversion v1.0.23
-  Downloaded jobserver v0.1.35
-  Downloaded hybrid-array v0.4.16
-error: failed to parse manifest at `/usr/local/cargo/registry/src/index.crates.io-6f17d22bba15001f/hybrid-array-0.4.16/Cargo.toml`
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling winnow v1.0.5
+error[E0463]: can't find crate for `std`
+  |
+  = note: the `sbpfv3-solana-solana` target may not be installed
+  = help: consider adding the standard library to the sysroot with `x build library --target sbpfv3-solana-solana`
+  = help: consider building the standard library from source with `cargo build -Zbuild-std`
 
-Caused by:
-  feature `edition2024` is required
-
-  The package requires the Cargo feature called `edition2024`, but that feature is not stabilized in this version of Cargo (1.84.0 (12fe57a9d 2025-04-07)).
-  Consider trying a more recent nightly release.
-  See https://doc.rust-lang.org/nightly/cargo/reference/unstable.html#edition-2024 for more information about the status of this feature.
+For more information about this error, try `rustc --explain E0463`.
+error: could not compile `serde_core` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
 Error: Failed to cargo build
