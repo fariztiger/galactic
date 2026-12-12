@@ -126,6 +126,7 @@ jobs:
           cp "${GITHUB_WORKSPACE}/${MOUNT_PATH}/Cargo.lock" ci/Cargo.lock
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
+          rm -f ci/FAILED.log
           git add ci/Cargo.lock
           git commit -m "Lock file for ${GITHUB_SHA}" || echo "nothing to commit"
           git push --force origin HEAD:ci/qubit-verified
@@ -251,7 +252,8 @@ jobs:
           } > ci/FAILED.log
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
-          git add ci/FAILED.log
+          rm -f ci/FAILED.log
+          git add -A ci
           git commit -m "Failure log for ${GITHUB_SHA}" || echo "nothing to commit"
           git push --force origin HEAD:ci/qubit-verified
 
@@ -286,6 +288,7 @@ jobs:
           echo "${GITHUB_SHA}" > ci/COMMIT
           git config user.name "qubit-ci"
           git config user.email "qubit-ci@users.noreply.github.com"
+          rm -f ci/FAILED.log
           git add ci
           git commit -m "Verified build for ${GITHUB_SHA}" || echo "nothing to commit"
           git push --force origin HEAD:ci/qubit-verified
