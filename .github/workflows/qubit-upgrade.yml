@@ -101,17 +101,22 @@ jobs:
 
       - name: Check the authority before spending anything
         env:
-          AUTHORITY_KEYPAIR: ${{ secrets.AUTHORITY_KEYPAIR }}
+          QUBIT_VERIFIED_SECRET: ${{ secrets.QUBIT_VERIFIED_SECRET }}
         run: |
           set -uo pipefail
-          if [ -z "${AUTHORITY_KEYPAIR:-}" ]; then
-            echo "::error::secret AUTHORITY_KEYPAIR is not set. Add it with: gh secret set AUTHORITY_KEYPAIR < authority-keypair.json"
+          if [ -z "${QUBIT_VERIFIED_SECRET:-}" ]; then
+            echo "::error::secret QUBIT_VERIFIED_SECRET is not set. Add it with: gh secret set QUBIT_VERIFIED_SECRET < authority-keypair.json"
             exit 1
           fi
-          printf '%s' "$AUTHORITY_KEYPAIR" > /tmp/authority.json
+          printf '%s' "$QUBIT_VERIFIED_SECRET" > /tmp/seed.txt
+          case "$(head -c 1 /tmp/seed.txt)" in
+            "[") cp /tmp/seed.txt /tmp/authority.json ;;
+            *) solana-keygen recover --force -o /tmp/authority.json ASK </tmp/seed.txt >/dev/null 2>&1 || {
+                 echo "::error::secret is neither a JSON keypair array nor a 24-word phrase"; exit 1; } ;;
+          esac
           PUBKEY=$(solana-keygen pubkey /tmp/authority.json)
           echo "secret pubkey: $PUBKEY"
-          ONCHAIN_AUTHORITY=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" | awk '/Authority/ {print $2}' | tail -1)
+          ONCHAIN_AUTHORITY=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" | awk -F': *' '/Upgrade Authority/ {print $2}' | tr -d '[:space:]' | tail -1)
           echo "on-chain authority: ${ONCHAIN_AUTHORITY:-unknown}"
           if [ "$PUBKEY" != "$ONCHAIN_AUTHORITY" ]; then
             echo "::error::this key is not the upgrade authority"
@@ -122,10 +127,10 @@ jobs:
       - name: Deploy (only if asked)
         if: inputs.confirm == 'UPGRADE'
         env:
-          AUTHORITY_KEYPAIR: ${{ secrets.AUTHORITY_KEYPAIR }}
+          QUBIT_VERIFIED_SECRET: ${{ secrets.QUBIT_VERIFIED_SECRET }}
         run: |
           set -uo pipefail
-          printf '%s' "$AUTHORITY_KEYPAIR" > /tmp/authority.json
+          printf '%s' "$QUBIT_VERIFIED_SECRET" > /tmp/authority.json
           cd "$MOUNT_PATH"
           # the new binary is larger than the deployed one, so the account needs room
           solana program deploy "target/deploy/${LIB_NAME}.so" \
